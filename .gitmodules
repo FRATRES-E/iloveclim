@@ -1,3 +1,6 @@
 [submodule "i-operator"]
 	path = i-operator
 	url = https://github.com/FRATRES-E/i-operator.git
+[submodule "src/fvtrans"]
+	path = src/fvtrans
+	url = https://github.com/FRATRES-E/fvtrans.git
