@@ -24,7 +24,7 @@ SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
 SEQ = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
 INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 SCHEMES = ["ppm_none", "ppm_mono", "ppm_pdef", "vanleer", "pdef_mono"]
-SPECS = ["spectral", "spec_nodif"]   # current ECBilt chain (fvt_specref_mod), with and without ec_hdiff
+SPECS = ["spectral", "spec_nodif"]   # extra schemes of iLOVECLIM's fvt_suite_ecbilt (ECBilt chain); skipped if absent
 LABEL = {"ppm_none": "PPM unlimited", "ppm_mono": "PPM monotone", "ppm_pdef": "PPM pos.-def.",
          "vanleer": "van Leer", "pdef_mono": "pos.-def. carrier + monotone ratios",
          "spectral": "current spectral chain", "spec_nodif": "spectral chain without diffusion"}
@@ -103,6 +103,9 @@ def ncpath(outdir, case, mode, sch, nlat, nstep, timing="mid"):
 
 
 def fig_maps(outdir, nlat, nstep, case, mode, var, schemes, title, fname):
+    schemes = [s for s in schemes if os.path.exists(ncpath(outdir, case, mode, s, nlat, nstep))]
+    if not schemes:
+        return
     nrow = len(schemes)
     fig, axes = plt.subplots(nrow, 3, figsize=(11, 2.15*nrow + 0.7), sharex=True, sharey=True, squeeze=False,
                              constrained_layout=True)
@@ -227,6 +230,8 @@ def report(t, outdir):
         for mode, sch in (("density", "ppm_pdef"), ("density", "ppm_mono"), ("ratio", "pdef_mono"),
                           ("density", "spectral"), ("density", "spec_nodif")):
             g = lambda c, mo, tr, m: get(t, 32, MODEL_STEPS, c, mo, sch, tr, m, timing)  # noqa: E731
+            if np.isnan(g('deform', 'density', 'hills', 'l2')):
+                continue
             name = sch + (" (C')" if mode == "ratio" else "")
             lines.append(f"| {name} | {g('sbr_a00','density','wg_bell','l2'):.3g} | "
                          f"{g('sbr_a90','density','wg_bell','l2'):.3g} | {g('sbr_a90','density','wg_bell','mass_err'):.1e} | "

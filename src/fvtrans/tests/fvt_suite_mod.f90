@@ -18,15 +18,18 @@
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-#include "choixcomposantes.h"
-
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-!      PROGRAM: [fvt_suite]
+!      MODULE: [fvt_suite_mod]
 !
-!>     @brief Evaluation suite of the FV transport (ROADMAP step 1.1, patch wiso:1c:0001).
+!>     @brief Driver of the evaluation suite of the FV transport (ROADMAP step 1.1, wiso:1c:0001; module since
+!!            wiso:1f:0003).
 !
 !      DESCRIPTION:
-!>     Usage: fvt_suite nlat nlon nstep timing outdir
+!>     fvt_suite_run(prog[, ext_names, ext_init, ext_step]) runs the whole suite from the command-line arguments
+!!     below; the program fvt_suite calls it without the optional arguments (FV schemes only). A host model can add
+!!     its own transport schemes to the density-mode runs (e.g. iLOVECLIM's fvt_suite_ecbilt, the current ECBilt
+!!     chain): ext_names(k) is the name of extra scheme k in the outputs, ext_init(g) is called once after the grid
+!!     is set up, ext_step(k, q, u, v, div, dt) advances one tracer field over one step from the point winds.
+!!     Command-line usage: <prog> nlat nlon nstep timing outdir
 !!       nlat, nlon : Gaussian grid (nlat even, nlon even)
 !!       nstep      : time steps per period (12 days; even); the ECBilt step (4 h) is nstep = 72
 !!       timing     : 'mid' (winds at mid-step, second order) or 'start' (winds at the start of the step, as the
@@ -40,16 +43,15 @@
 !!          either as independent densities rho and rho*phi (option C, phi = rho*phi / rho) or as ratios to the
 !!          carrier rho (option C').
 !!     Schemes: PPM unlimited, monotone, positive-definite, van Leer; in C' also positive-definite carrier with
-!!     monotone ratios. In density mode also the spectral baseline (current ECBilt chain, fvt_specref_mod) with
-!!     tdifq = 1000 d ('spectral') and without diffusion ('spec_nodif'); it uses the point winds at the grid points and
-!!     is reported as diverged (metric diverged_step) if |q| exceeds SPEC_BLOWUP.
+!!     monotone ratios. In density mode also the extra schemes of the host, if any; they use the point winds at the
+!!     grid points and are reported as diverged (metric diverged_step) if |q| exceeds SPEC_BLOWUP.
 !!     Outputs: outdir/summary.csv (one line per metric, appended), and one netCDF file per case, mode and scheme
 !!     with the fields at t = 0, T/2, T. Stops with exit code 1 if mass is not conserved to round-off.
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-      program fvt_suite
+      module fvt_suite_mod
 
-        use global_constants_mod, only: ip, dblp=>dp, PI=>pi_dp, str_len
+        use fvt_kinds_mod,        only: ip=>fvt_ip, dblp=>fvt_dp, PI=>fvt_pi
         use fvt_grid_mod,         only: fvt_grid_t, fvt_grid_init
         use fvt_ffsl_mod,         only: fvt_ffsl_density, fvt_ffsl_ratio, FVT_RECON_PPM, FVT_RECON_VL,                  &
                                         FVT_LIM_NONE, FVT_LIM_MONO, FVT_LIM_POSDEF
@@ -57,68 +59,120 @@
                                         TC_IC_HILLS, TC_IC_BELLS, TC_IC_CYLINDERS, TC_IC_CORRELATED, tc_norms_t,         &
                                         tc_fluxes, tc_cell_means, tc_norms, tc_filament, tc_mixing, tc_total, tc_winds
         use fvt_ncout_mod,        only: nco_write_fields
-        use fvt_specref_mod,      only: spr_t, spr_init, spr_step
 
         implicit none
+
+        private
+
+        public :: fvt_suite_run, fvt_ext_init_i, fvt_ext_step_i
+
+        abstract interface
+          !> Set-up of the host's extra schemes, once the grid is known
+          subroutine fvt_ext_init_i(g)
+            import :: fvt_grid_t
+            type(fvt_grid_t), intent(in) :: g
+          end subroutine fvt_ext_init_i
+          !> One step of extra scheme k for one tracer field q(nlat,nlon), from the winds at the grid points
+          subroutine fvt_ext_step_i(k, q, u, v, div, dt)
+            import :: ip, dblp
+            integer(ip), intent(in)    :: k
+            real(dblp),  intent(inout) :: q(:,:)
+            real(dblp),  intent(in)    :: u(:,:)     !< zonal wind (rad/day)
+            real(dblp),  intent(in)    :: v(:,:)     !< meridional wind (rad/day)
+            real(dblp),  intent(in)    :: div(:,:)   !< divergence (1/day)
+            real(dblp),  intent(in)    :: dt         !< step (days)
+          end subroutine fvt_ext_step_i
+        end interface
+
+        integer,     parameter :: STR_LEN = 256
 
         integer(ip), parameter :: NSCHEME = 5
         integer(ip), parameter :: S_RECON(NSCHEME) = [FVT_RECON_PPM, FVT_RECON_PPM, FVT_RECON_PPM, FVT_RECON_VL, FVT_RECON_PPM]
         integer(ip), parameter :: S_LIM(NSCHEME)   = [FVT_LIM_NONE, FVT_LIM_MONO, FVT_LIM_POSDEF, FVT_LIM_MONO, FVT_LIM_POSDEF]
         integer(ip), parameter :: S_LIMR(NSCHEME)  = [FVT_LIM_NONE, FVT_LIM_MONO, FVT_LIM_POSDEF, FVT_LIM_MONO, FVT_LIM_MONO]
         character(len=9), parameter :: S_NAME(NSCHEME) = ['ppm_none ', 'ppm_mono ', 'ppm_pdef ', 'vanleer  ', 'pdef_mono']
-        ! spectral baseline (current ECBilt chain, density mode only): with the namelist tdifq and without diffusion
-        integer(ip), parameter :: NSPEC = 2
-        character(len=10), parameter :: SPEC_NAME(NSPEC) = ['spectral  ', 'spec_nodif']
-        real(dblp),  parameter :: SPEC_TDIFQ(NSPEC) = [1000.0_dblp, 0.0_dblp]   !< days; 0 = no diffusion
         real(dblp),  parameter :: SPEC_BLOWUP = 1.0e6_dblp                      !< |q| above which a run has diverged
-        integer(ip), parameter :: NDENS = 6
-        integer(ip), parameter :: DENS_LIST(NDENS) = [1, 2, 3, 4, NSCHEME + 1, NSCHEME + 2]  !< schemes in density mode
         integer(ip), parameter :: NTAU = 19
         real(dblp),  parameter :: TOL_MASS = 1.0e-12_dblp       !< relative mass conservation tolerance
 
         type(fvt_grid_t)       :: g
-        type(spr_t)            :: sr
-        integer(ip)            :: nlat, nlon, nstep, ucsv, nfail, it
+        integer(ip)            :: nlat, nlon, nstep, ucsv, nfail
         real(dblp)             :: dt, tau(NTAU)
         logical                :: midstep
-        character(len=str_len) :: arg, outdir, timing, prefix
-
-        call read_args()
-        call fvt_grid_init(g, nlat, nlon)
-        call spr_init(sr, g)
-        dt = TC_PERIOD/real(nstep, dblp)
-        do it = 1, NTAU
-          tau(it) = 0.10_dblp + 0.05_dblp*real(it - 1, dblp)
-        enddo
-        nfail = 0
-        call open_csv()
-        write(prefix, '(i0,a,i0,a,i0,a,a)') nlat, ',', nlon, ',', nstep, ',', trim(timing)
-
-        write(*, '(a,i0,a,i0,a,i0,a,a)') 'fvt_suite: grid ', nlat, ' x ', nlon, ', ', nstep, ' steps per period, winds at ', &
-                                         trim(timing)
-        call case_sbr()
-        call case_deform()
-        call case_divergent()
-        close(ucsv)
-
-        if (nfail > 0) then
-          write(*, '(i0,a)') nfail, ' mass conservation failure(s)'
-          error stop 1
-        endif
-        write(*, '(a)') 'fvt_suite: done'
+        character(len=STR_LEN) :: arg, outdir, timing, prefix
+        ! extra schemes of the host (density mode only), numbered NSCHEME+1 .. NSCHEME+nspec
+        integer(ip)                    :: nspec, ndens
+        integer(ip),       allocatable :: dens_list(:)   !< schemes in density mode
+        character(len=10), allocatable :: spec_name(:)
+        procedure(fvt_ext_step_i), pointer :: ext_step_p => null()
 
       contains
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   Entry point
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine fvt_suite_run(prog, ext_names, ext_init, ext_step)
+
+          character(len=*),           intent(in)           :: prog          !< program name (usage message)
+          character(len=*),           intent(in), optional :: ext_names(:)  !< names of the extra schemes (<= 10 chars)
+          procedure(fvt_ext_init_i),              optional :: ext_init
+          procedure(fvt_ext_step_i),              optional :: ext_step
+
+          integer(ip) :: it
+
+          nspec = 0
+          if (present(ext_names)) then
+            if (.not. (present(ext_init) .and. present(ext_step))) &
+              error stop 'fvt_suite_run: ext_names needs ext_init and ext_step'
+            nspec = size(ext_names)
+          endif
+          allocate(spec_name(nspec))
+          if (nspec > 0) then
+            spec_name = ext_names
+            ext_step_p => ext_step
+          endif
+          ndens = 4 + nspec
+          dens_list = [1_ip, 2_ip, 3_ip, 4_ip, (NSCHEME + it, it = 1, nspec)]
+
+          call read_args(prog)
+          call fvt_grid_init(g, nlat, nlon)
+          if (nspec > 0) call ext_init(g)
+          dt = TC_PERIOD/real(nstep, dblp)
+          do it = 1, NTAU
+            tau(it) = 0.10_dblp + 0.05_dblp*real(it - 1, dblp)
+          enddo
+          nfail = 0
+          call open_csv()
+          write(prefix, '(i0,a,i0,a,i0,a,a)') nlat, ',', nlon, ',', nstep, ',', trim(timing)
+
+          write(*, '(a,i0,a,i0,a,i0,a,a)') 'fvt_suite: grid ', nlat, ' x ', nlon, ', ', nstep, ' steps per period, winds at ', &
+                                           trim(timing)
+          call case_sbr()
+          call case_deform()
+          call case_divergent()
+          close(ucsv)
+
+          if (nfail > 0) then
+            write(*, '(i0,a)') nfail, ' mass conservation failure(s)'
+            error stop 1
+          endif
+          write(*, '(a)') 'fvt_suite: done'
+
+        end subroutine fvt_suite_run
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   Arguments and output
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-        subroutine read_args()
+        subroutine read_args(prog)
+
+          character(len=*), intent(in) :: prog
 
           integer(ip) :: ios
 
           if (command_argument_count() /= 5) then
-            write(*, '(a)') 'usage: fvt_suite nlat nlon nstep mid|start outdir'
+            write(*, '(a)') 'usage: '//prog//' nlat nlon nstep mid|start outdir'
             error stop 2
           endif
           call get_command_argument(1, arg)
@@ -223,7 +277,7 @@
           character(len=*), intent(in) :: cas
           character(len=*), intent(in) :: mode
           character(len=*), intent(in) :: scheme
-          character(len=str_len)       :: path
+          character(len=STR_LEN)       :: path
 
           write(path, '(a,a,a,a,a,a,a,a,i0,a,i0,a,a,a)') trim(outdir), '/', trim(cas), '_', trim(mode), '_',       &
                                                         trim(scheme), '_n', nlat, '_s', nstep, '_', trim(timing), '.nc'
@@ -250,7 +304,7 @@
           if (is <= NSCHEME) then
             name = S_NAME(min(is, NSCHEME))
           else
-            name = SPEC_NAME(is - NSCHEME)
+            name = spec_name(is - NSCHEME)
           endif
 
         end function sname
@@ -277,7 +331,7 @@
           else
             call tc_winds(g, flow, alpha, t_wind(n), u, v, dv)
             do k = 1, size(q, 3)
-              call spr_step(sr, q(:, :, k), u, v, dv, dt, SPEC_TDIFQ(is - NSCHEME))
+              call ext_step_p(is - NSCHEME, q(:, :, k), u, v, dv, dt)
             enddo
             ns = 1
             ok = all(abs(q) < SPEC_BLOWUP)
@@ -299,8 +353,8 @@
 
           call tc_cell_means(g, TC_IC_WG_BELL, q0)
           do ia = 1, 3
-            do ii = 1, NDENS
-              is = DENS_LIST(ii)
+            do ii = 1, ndens
+              is = dens_list(ii)
               q(:, :, 1) = q0
               fld(:, :, 1, 1) = q0
               nsmax = 0
@@ -345,8 +399,8 @@
           do k = 1, NT
             call tc_cell_means(g, ICS(k), q0(:, :, k))
           enddo
-          do ii = 1, NDENS
-            is = DENS_LIST(ii)
+          do ii = 1, ndens
+            is = dens_list(ii)
             q = q0
             fld(:, :, 1, :) = q0
             nsmax = 0
@@ -419,10 +473,10 @@
           do imode = 1, 2
             ! density mode: FV schemes and spectral baselines; ratio mode: FV schemes, incl. pdef carrier + mono ratios
             nloop = NSCHEME
-            if (imode == 1) nloop = NDENS
+            if (imode == 1) nloop = ndens
             do ii = 1, nloop
               is = ii
-              if (imode == 1) is = DENS_LIST(ii)
+              if (imode == 1) is = dens_list(ii)
               if (imode == 1) then
                 mode = 'density'
                 d(:, :, 1)  = rho0
@@ -529,7 +583,7 @@
 
         end subroutine store_div
 
-      end program fvt_suite
+      end module fvt_suite_mod
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 !      The End of All Things (op. cit.)

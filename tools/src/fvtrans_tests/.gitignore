@@ -1,12 +1,9 @@
 *.o
 *.mod
-test_fvt_grid
-test_fvt_ffsl
 test_fvt_specflux_ecbilt
-fvt_suite
+fvt_suite_ecbilt
 suite_build/
 __pycache__/
-test_fvt_specflux
 test_fvt_specref
 fvt_realwinds
 realwinds_build/

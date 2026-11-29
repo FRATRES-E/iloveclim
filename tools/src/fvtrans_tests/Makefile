@@ -1,21 +1,22 @@
-# Standalone tests of the FV transport modules (src/fvtrans), ROADMAP step 1.1.
+# ECBilt-side tests of the FV transport library (src/fvtrans), ROADMAP steps 1.1-1.3: everything that needs the
+# model's code or data (coef.dat, the NAG FFT of nag.f, the spectral moisture chain, the wind dump). The library's
+# own tests are in src/fvtrans/tests (wiso:1f:0003) and are run from here too.
 #
-#   make                      build the test programs
-#   make check COEF=<path>    build and run them; COEF is ECBilt's inputdata/coef.dat
-#   make check-lib            only the library tests: no input file, no ECBilt code (NAG FFT) needed
-#   make suite                build the evaluation suite fvt_suite (needs netCDF-Fortran, nf-config)
-#   ./run_suite.sh <outdir>   run it at T21, T42, T85 and plot (python3 with numpy, matplotlib, netCDF4)
+#   make                       build the ECBilt-side test programs
+#   make check COEF=<path>     library tests (src/fvtrans/tests) and ECBilt-side tests; COEF is inputdata/coef.dat
+#   make suite                 build fvt_suite_ecbilt: the library suite plus the ECBilt spectral baseline
+#   ./run_suite_ecbilt.sh <outdir> [--full]   run it and plot (as src/fvtrans/tests/run_suite.sh)
+#   make realwinds, make ratiocheck           tools on the wind dump of the model
 #
 # Flags follow the model's gfortran.options where they matter (double precision default, big-endian unformatted
 # with 4-byte record markers), plus the style sheet's -std=f2008 -Wall -Wextra.
-# The library in src/fvtrans is self-contained (fvt_kinds_mod, no include file); global_constants_mod and the
-# include paths are only needed by the test programs themselves.
 
 ifeq ($(origin FC),default)
 FC      := gfortran
 endif
 TOP     := ../../..
 SRC_FVT := $(TOP)/src/fvtrans
+LIBT    := $(SRC_FVT)/tests
 SRC_GC  := $(TOP)/src/lbm/global_constants_mod.f90
 INC     := -I$(TOP)/defs/ecbilt_clio/global_flags -I$(TOP)/src/clio
 
@@ -25,8 +26,7 @@ COEF    ?= $(TOP)/inputs/ecbilt/coef.dat
 
 LOBJS   := fvt_kinds_mod.o fvt_legendre_mod.o fvt_grid_mod.o fvt_ffsl_mod.o fvt_specflux_mod.o
 OBJS    := global_constants_mod.o $(LOBJS)
-PROGS   := test_fvt_grid test_fvt_ffsl test_fvt_specflux test_fvt_specflux_ecbilt test_fvt_specref
-LPROGS  := test_fvt_grid test_fvt_ffsl test_fvt_specflux
+PROGS   := test_fvt_specflux_ecbilt test_fvt_specref
 
 # evaluation suite: optimised, no run-time checks, objects kept apart from the test build
 NCFFLAGS := $(shell nf-config --fflags 2>/dev/null)
@@ -34,9 +34,9 @@ NCLIBS   := $(shell nf-config --flibs 2>/dev/null)
 SFLAGS   ?= -O3 -cpp -std=f2008 -Wall -Wextra -ffree-line-length-132 -fimplicit-none
 SDIR     := suite_build
 SSRC     := $(SRC_GC) $(SRC_FVT)/fvt_kinds_mod.f90 $(SRC_FVT)/fvt_legendre_mod.f90 $(SRC_FVT)/fvt_grid_mod.f90 $(SRC_FVT)/fvt_ffsl_mod.f90 \
-            fvt_testcases_mod.f90 fvt_ncout_mod.f90 fvt_specref_mod.f90
+            $(LIBT)/fvt_testcases_mod.f90 $(LIBT)/fvt_ncout_mod.f90 $(LIBT)/fvt_suite_mod.f90 fvt_specref_mod.f90
 
-.PHONY: all check check-lib suite realwinds ratiocheck clean
+.PHONY: all check suite realwinds ratiocheck clean
 
 all: $(PROGS)
 
@@ -51,22 +51,11 @@ fvt_grid_mod.o:     fvt_legendre_mod.o
 fvt_ffsl_mod.o:     fvt_grid_mod.o
 fvt_specflux_mod.o: fvt_grid_mod.o
 
-# the tests compare reals bitwise on purpose (exact poles, symmetry)
-# library tests: library objects only, no include path
-test_fvt_grid: test_fvt_grid.f90 $(LOBJS)
-	$(FC) $(FFLAGS) -Wno-compare-reals $< $(LOBJS) -o $@
-
-test_fvt_ffsl: test_fvt_ffsl.f90 $(LOBJS)
-	$(FC) $(FFLAGS) $< $(LOBJS) -o $@
-
 # ECBilt's NAG FFT (legacy fixed form), needed to reproduce the model transforms
 nag.o: $(TOP)/src/ecbilt/nag.f
 	$(FC) -O2 -cpp -std=legacy -w $(INC) -c $< -o $@
 
-test_fvt_specflux: test_fvt_specflux.f90 $(LOBJS)
-	$(FC) $(FFLAGS) $< $(LOBJS) -o $@
-
-# ECBilt side: the spectral convention against the model's transforms (coef.dat, NAG FFT)
+# the spectral convention against the model's transforms (coef.dat, NAG FFT)
 test_fvt_specflux_ecbilt: test_fvt_specflux_ecbilt.f90 $(OBJS) nag.o
 	$(FC) $(FFLAGS) $(INC) $< $(OBJS) nag.o -o $@
 
@@ -78,20 +67,13 @@ test_fvt_specref: test_fvt_specref.f90 $(OBJS) fvt_specref_mod.o nag.o
 	$(FC) $(FFLAGS) $(INC) $< $(OBJS) fvt_specref_mod.o nag.o -o $@
 
 check: all
-	./test_fvt_grid $(COEF)
-	./test_fvt_ffsl
-	./test_fvt_specflux
+	$(MAKE) -C $(LIBT) check COEF=$(abspath $(COEF))
 	./test_fvt_specflux_ecbilt $(COEF)
 	./test_fvt_specref
 
-check-lib: $(LPROGS)
-	./test_fvt_grid
-	./test_fvt_ffsl
-	./test_fvt_specflux
+suite: fvt_suite_ecbilt
 
-suite: fvt_suite
-
-fvt_suite: fvt_suite.f90 $(SSRC)
+fvt_suite_ecbilt: fvt_suite_ecbilt.f90 $(SSRC)
 	mkdir -p $(SDIR)
 	cd $(SDIR) && for f in $(SSRC); do $(FC) $(SFLAGS) $(NCFFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags \
 	  -I../$(TOP)/src/clio -c ../$$f || exit 1; done
@@ -134,4 +116,4 @@ fvt_ratiocheck: fvt_ratiocheck.f90 $(QSRC)
 	cd $(QDIR) && $(FC) $(MFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio ../$< *.o -o ../$@
 
 clean:
-	rm -rf *.o *.mod $(PROGS) fvt_suite $(SDIR) fvt_realwinds $(RDIR) fvt_ratiocheck $(QDIR)
+	rm -rf *.o *.mod $(PROGS) fvt_suite_ecbilt $(SDIR) fvt_realwinds $(RDIR) fvt_ratiocheck $(QDIR)
