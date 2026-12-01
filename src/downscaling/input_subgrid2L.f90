@@ -97,7 +97,20 @@ real(kind=8), dimension (           sgnxm,sgnym,sgd) :: sumweights_interpL2G
 
 
 #if ( DOWNSCALING == 2 || ISM > 1 )
-integer, parameter                          :: max_nb_points = 250 ! should be 217 for GRISLI, Hemin40 with ECBilt @ T21, afq: or not?
+
+#if ( GRIDS_DOWN == 4 )
+integer, parameter                          :: max_nb_points = 529
+
+!Uncomment to add a specific area
+!#elif ( GRIDS_DOWN == 5 )
+!integer, parameter                          :: max_nb_points = ?? 
+
+#else
+integer, parameter                          :: max_nb_points = 250 ! should be 217 for GRISLI, Hemin40 with ECBilt @ T21, afq: or not? , lb: it's work for with 250 global,NH and SH
+
+#endif
+
+
 integer, dimension(iEcb,jEcb,max_nb_points) :: nx_list_points_sg, ny_list_points_sg, ng_list_points_sg
 double precision, dimension(sgnxm,sgnym,sgd)      :: not_flat_subgrid
 

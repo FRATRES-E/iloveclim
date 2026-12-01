@@ -175,6 +175,16 @@
 ! 0 use GRISLI basal melting rate (depends on module_choix in GRISLI)
 ! 1 use CLIO basal melting rate (make sure GRISLI is compiled with bmelt_clio_coupl)
 !
+
+#define GRIDS_DOWN 0
+!allow to change the area of donwscaling
+! 0 no downscaling
+! 1 for downscaling global
+! 2 for downscaling NH (for GRISLI north)
+! 3 for downscaling SH (for GRISLI south)
+! 4 for downscaling Europe
+
+
 #define SHELFMELT 0
 
 
