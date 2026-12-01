@@ -104,7 +104,17 @@
 #error "ISOLBM, WISOLND and WISOLND_RESTART were removed in wiso:3a:0001: land_iso_mode in wisoatm.nml"
 #endif
 #if ( ISOOCN != 0 )
-#error "ISOOCN: the legacy ocean isotope coupling is not migrated yet (ROADMAP step 3)"
+#error "ISOOCN: the legacy ocean isotope coupling is replaced by WISOOCN (wiso:3b:0010, ROADMAP D73)"
+#endif
+! dmr&clo wiso:3b:0010 scope of the ocean isotopes (D73)
+#if ( WISOOCN != 0 && WISOOCN != 1 )
+#error "WISOOCN must be 0 or 1"
+#endif
+#if ( WISOOCN == 1 && WISO != 1 )
+#error "WISOOCN = 1 requires WISO = 1"
+#endif
+#if ( WISOOCN == 1 && ( OCYCC != 0 || ICEBERG == 2 || CONSEAU != 0 || BATHY != 0 ) )
+#error "WISOOCN = 1 is not available with OCYCC, ICEBERG = 2, CONSEAU or BATHY (ROADMAP D73)"
 #endif
 #if ( WISO == 1 && ( DOWNSTS != 0 || DOWNSCALING != 0 ) )
 #error "WISO = 1 is not available with downscaling (DOWNSTS, DOWNSCALING), ROADMAP step 2"

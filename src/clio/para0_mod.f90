@@ -134,10 +134,32 @@
 
       integer, parameter :: NISOO2 = 4 !test with 1, should be set to 4
 
+#elif ( OCYCC == 0 && WISOOCN == 1 )
+!dmr&clo wiso:3b:0010 T, S and the four water isotope tracers R16, R17, R18, RD (D73): nsmax = nsmax_TS + ns_wiso.
+!        The literal value is kept because the clio_tracers hook (src/clio/hooks.sh) reads it; checked against the
+!        sum at run time (wisoocn_init). Use the named indices below, never the positions.
+      integer, parameter :: nsmax = 6
 #else
 
       integer, parameter :: nsmax = 2
 #endif
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+!dmr&clo wiso:3b:0010 Ocean tracers by name (D73). The water isotope tracers are the last ns_wiso tracers, whatever the
+!        configuration before them; io_of_wiso maps the species of the atmosphere (iwater, iwat16, iwat17, iwat18, iwat2h
+!        = 1..5 in comatm, checked in wisoocn_init) to their tracer (0: no tracer, the water itself).
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+      integer, parameter :: io_tem = 1, io_sal = 2
+#if ( WISOOCN == 1 )
+      integer, parameter :: ns_wiso  = 4
+      integer, parameter :: io_wiso0 = nsmax - ns_wiso
+      integer, parameter :: io_r16 = io_wiso0 + 1, io_r17 = io_wiso0 + 2, io_r18 = io_wiso0 + 3, io_r2h = io_wiso0 + 4
+#else
+      integer, parameter :: ns_wiso  = 0
+      integer, parameter :: io_wiso0 = nsmax
+      integer, parameter :: io_r16 = 0, io_r17 = 0, io_r18 = 0, io_r2h = 0
+#endif
+      integer, parameter, dimension(5) :: io_of_wiso = [0, io_r16, io_r17, io_r18, io_r2h]
 
       integer, parameter :: nbpt=imax*jmax
       integer, parameter :: ixjmax = imax*jmax, ijkmax = ixjmax*kmax

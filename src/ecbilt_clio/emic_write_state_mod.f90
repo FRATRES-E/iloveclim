@@ -118,6 +118,9 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
       use wisolbm_restart_mod, only: wlr_write         ! dmr&clo wiso:3a:0006
       use comland_mod, only: lbm_wiso
 #endif
+#if ( WISOOCN == 1 )
+      use wisoocn_mod, only: wisoocn_restart_write     ! dmr&clo wiso:3b:0010
+#endif
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr   By reference variables ...
@@ -239,6 +242,11 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 !           lbm_restart_read = .true. and lbm_restart_file in wisoatm.nml
 #if ( WISO == 1 )
             if (lbm_wiso) call wlr_write(TRIM(REPERTOIRE)//'/wisolbm_restart'//chf//'.nc')
+#endif
+! dmr&clo   wiso:3b:0010 isotope restart of the ocean (netCDF, D73); read back with ocn_restart_read = .true. and
+!           ocn_restart_file in group wisoocn_nml of wisoatm.nml (the CLIO restart res*.om keeps T and S only)
+#if ( WISOOCN == 1 )
+            call wisoocn_restart_write(TRIM(REPERTOIRE)//'/wisoocn_restart'//chf//'.nc')
 #endif
 
 

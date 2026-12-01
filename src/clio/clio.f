@@ -74,6 +74,9 @@
 !dmr --- Added the testing of to_from_CLIO
       use to_and_from_clio, only: get_indexes_C, get_lonlat_C
 !dmr --- Added the testing of to_from_CLIO
+#if ( WISOOCN == 1 )
+      use wisoocn_mod, only: wisoocn_init      ! dmr&clo wiso:3b:0010
+#endif
 
 !! END_OF_USE_SECTION
 
@@ -238,6 +241,10 @@ c~       dimension irn(imax,8), jrn(jmax,8)
 #if ( ISOOCN >= 1 )
       call init_isoocn
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0010 ocean isotope tracers: settings, restart or cold start (after the CLIO restart and redforc)
+      call wisoocn_init
+#endif
 
 
 
@@ -364,6 +371,9 @@ c~       dimension irn(imax,8), jrn(jmax,8)
 
 #if ( ICEBERG > 0 ) 
       use iceberg_mod, only: write_iceberg_restartdata 
+#endif
+#if ( WISOOCN == 1 )
+      use wisoocn_mod, only: wisoocn_check     ! dmr&clo wiso:3b:0010
 #endif
 
 #if ( BRINES >= 1 )
@@ -504,6 +514,10 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
 !-----------------
 !dmr ###        if (ntout.eq.1) then
         call outnet(iyear,xjour,xjour1)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0010 yearly extremes and means of the isotope ratios (outputdata/globals/wisoocn_check.txt)
+        if (xjour1.lt.xjour) call wisoocn_check(iyear)
+#endif
 !dmr ###        else
 !dmr ###        call outave(iyear,xjour,xjour1)
 !dmr ###        endif

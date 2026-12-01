@@ -61,6 +61,9 @@
 #if ( ISOOCN >= 1 )
       use para0_mod, only: owatert, isoocn_restart
 #endif
+#if ( WISOOCN == 1 )
+      use para0_mod, only: io_wiso0                  ! dmr&clo wiso:3b:0010
+#endif
 
       use global_constants_mod, only: dblp=>dp, ip
 
@@ -488,6 +491,10 @@ cnb keep bering value in memory
       nvrl(nvrv  ) = 1
       nvrl(nvrtke) = 1
       do 170 ns=1,nsmax
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0010 the isotope tracers are in wisoocn_restart*.nc, not in the CLIO restart (D73)
+        if (ns.gt.io_wiso0) goto 170
+#endif
         nvrl(ns  ) = 1
         if (koutpu.ge.2) nvrl(ns+nvrfw) = 1
  170  continue

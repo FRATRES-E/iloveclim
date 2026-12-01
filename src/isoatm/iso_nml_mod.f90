@@ -73,6 +73,10 @@
         public :: delta_check_min, delta_check_max
         public :: kin_wind, kin_k18_frac, kin_kd_ratio, cg_rv_gamma, bc_eq_lsc, bc_eq_conv
         public :: cond_temp, cond_phase, cond_tliq_k, cond_tice_k
+#if ( WISOOCN == 1 )
+        public :: ocean_iso_mode, ocn_init_mode, ocn_init_file, ocn_restart_read, ocn_restart_file   ! wiso:3b:0010
+        public :: d18o_ocn_init, dexc_ocn_init, o17exc_ocn_init, r_ocn_init
+#endif
 
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -206,6 +210,27 @@
                                kin_form, kin_wind, kin_k18, kin_kd_ratio, cond_temp, cond_phase, cond_tliq, cond_tice, &
                                cg_rv_gamma, bc_eq_lsc, bc_eq_conv
 
+#if ( WISOOCN == 1 )
+! dmr&clo   wiso:3b:0010 Ocean isotopes (WISOOCN = 1, D73): group wisoocn_nml of the same file, read after wisoatm_nml.
+!           ocean_iso_mode: 'map' (the ocean tracers are carried, the atmosphere evaporates from ocean_ratio_mode above)
+!           or 'coupled' (the atmosphere sees the ocean tracers; not available yet). Cold start of the tracers when
+!           ocn_restart_read = .false.: 'uniform' (the values below everywhere) or 'file' (netCDF on the CLIO grid,
+!           variables d18o, dexc, o17exc (permil, per meg), (i, j, k) as scal, the values below where absent or missing).
+        character(len=str_len) :: ocean_iso_mode   = 'map'
+        character(len=str_len) :: ocn_init_mode    = 'uniform'
+        real(dblp)             :: d18o_ocn_init    =   0.0_dblp      !< permil
+        real(dblp)             :: dexc_ocn_init    =   0.0_dblp      !< permil
+        real(dblp)             :: o17exc_ocn_init  =   0.0_dblp      !< per meg
+        character(len=str_len) :: ocn_init_file    = 'startdata/wisoocn_init.nc'
+        logical                :: ocn_restart_read = .false.
+        character(len=str_len) :: ocn_restart_file = 'startdata/wisoocn_restart.nc'
+
+        namelist /wisoocn_nml/ ocean_iso_mode, ocn_init_mode, d18o_ocn_init, dexc_ocn_init, o17exc_ocn_init,          &
+                               ocn_init_file, ocn_restart_read, ocn_restart_file
+
+        real(dblp), dimension(nwisos) :: r_ocn_init    = 1.0_dblp     !< ocean, cold start (wiso:3b:0010)
+#endif
+
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   Derived ratios (set by iso_nml_read)
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -273,6 +298,16 @@
             write(*,*) "iso_nml_read: error in group wisoatm_nml of ", ISO_NML_FILE, ": ", trim(msg)
             stop 1
           endif
+#if ( WISOOCN == 1 )
+! dmr&clo   wiso:3b:0010 ocean isotopes: group wisoocn_nml, required with WISOOCN = 1
+          rewind(unit_nml)
+          read(unit_nml, nml=wisoocn_nml, iostat=ios, iomsg=msg)
+          if (ios /= 0) then
+            write(*,*) "iso_nml_read: group wisoocn_nml missing or wrong in ", ISO_NML_FILE, " (needed with WISOOCN = 1): ",&
+                       trim(msg)
+            stop 1
+          endif
+#endif
           close(unit_nml)
 
           ! dmr&clo   isotope runs use the FV water transport (D30, O31)
@@ -390,6 +425,24 @@
           r_soil_init   = iso_ratios(d18o_soil_init * ISO_PERMIL, dexc_soil_init * ISO_PERMIL, o17exc_soil_init * ISO_PERMEG)
           r_snow_init   = iso_ratios(d18o_snow_init * ISO_PERMIL, dexc_snow_init * ISO_PERMIL, o17exc_snow_init * ISO_PERMEG)
           r_ocean_fixed = iso_ratios(d18o_ocean     * ISO_PERMIL, dexc_ocean     * ISO_PERMIL, o17exc_ocean     * ISO_PERMEG)
+#if ( WISOOCN == 1 )
+          select case (trim(ocean_iso_mode))
+          case ('map')
+          case ('coupled')
+            write(*,*) "iso_nml_read: ocean_iso_mode = 'coupled' is not available yet (ROADMAP 3b)"
+            stop 1
+          case default
+            write(*,*) "iso_nml_read: unknown ocean_iso_mode = ", trim(ocean_iso_mode), " (map | coupled)"
+            stop 1
+          end select
+          select case (trim(ocn_init_mode))
+          case ('uniform', 'file')
+          case default
+            write(*,*) "iso_nml_read: unknown ocn_init_mode = ", trim(ocn_init_mode), " (uniform | file)"
+            stop 1
+          end select
+          r_ocn_init    = iso_ratios(d18o_ocn_init * ISO_PERMIL, dexc_ocn_init * ISO_PERMIL, o17exc_ocn_init * ISO_PERMEG)
+#endif
           dexc_ocean_frac   = dexc_ocean   * ISO_PERMIL
           o17exc_ocean_frac = o17exc_ocean * ISO_PERMEG
           delta_check_min(iwat16) = -1.0e-6_dblp
@@ -461,6 +514,15 @@
           write(unit_chk, '(a,a)')       'land_init_file   = ', trim(land_init_file)
           write(unit_chk, '(a,l1)')      'lbm_restart_read = ', lbm_restart_read
           write(unit_chk, '(a,a)')       'lbm_restart_file = ', trim(lbm_restart_file)
+#if ( WISOOCN == 1 )
+          write(unit_chk, '(a,a)')       'ocean_iso_mode   = ', trim(ocean_iso_mode)
+          write(unit_chk, '(a,a)')       'ocn_init_mode    = ', trim(ocn_init_mode)
+          write(unit_chk, '(a,3f12.4)')  'ocn_init  d18o, dexc (permil), o17exc (per meg) = ',                          &
+                                         d18o_ocn_init, dexc_ocn_init, o17exc_ocn_init
+          write(unit_chk, '(a,a)')       'ocn_init_file    = ', trim(ocn_init_file)
+          write(unit_chk, '(a,l1)')      'ocn_restart_read = ', ocn_restart_read
+          write(unit_chk, '(a,a)')       'ocn_restart_file = ', trim(ocn_restart_file)
+#endif
           write(unit_chk, '(a,a)')       'alpha_lv_form    = ', trim(alpha_lv_form)
           write(unit_chk, '(a,a)')       'alpha_sv_form    = ', trim(alpha_sv_form)
           write(unit_chk, '(a,a)')       'diff_form        = ', trim(diff_form)

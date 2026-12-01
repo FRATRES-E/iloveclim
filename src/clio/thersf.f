@@ -55,6 +55,9 @@
       use const_mod,   only: zero, one, rho0, cpo, gpes
 
       use para0_mod,   only: nsmax, imax, jmax, kmax
+#if ( WISOOCN == 1 )
+      use para0_mod,   only: io_r16, io_r2h      ! dmr&clo wiso:3b:0010
+#endif
       use para_mod,    only: nkb0
       use bloc0_mod,   only: phiss, phivs, scs, frapsav, scal, is1, is2, tms
      >             , unsdz, kfs, dts, scpme, dz, ust2s, scalr, rappes, js1, js2
@@ -946,6 +949,14 @@
             phiss(i,j,2) = -fons*unsdz(ks2)/rho0
      &           +watsur*scs(i,j,2)
      &           +phiss(i,j,2)
+
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0010 isotope tracers (ratios): the freshwater enters at the local surface ratio (scpme = spvr, set in
+!         wisoocn_init), as the temperature does: no isotope flux yet, the ratios are only transported (D73)
+            do ns = io_r16, io_r2h
+              phiss(i,j,ns) = watsur*scs(i,j,ns)
+            enddo
+#endif
 
 !-dmr&afq --- update-2019-04-17
 !-#if ( CONSEAU == 1 )
