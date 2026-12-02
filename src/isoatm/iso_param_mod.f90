@@ -107,7 +107,7 @@
 ! dmr&clo   wiso:2b:0001 isoatm_restart (cpp WISOATM_RESTART) replaced by restart_read in wisoatm.nml (D34)
        
 ! dmr&clo   wiso:3a:0001 dlbmini and isolbm_restart (WISOLND_RESTART) removed: land isotopes set by land_iso_mode in
-!           wisoatm.nml (iso_nml_mod); the parked ISOOCN code (coupling0, thersf) still names them (ROADMAP step 3)
+!           wisoatm.nml (iso_nml_mod); the ISOBERG = 2 block of thersf (refused at compile time, O59) still names dlbmini
 
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|

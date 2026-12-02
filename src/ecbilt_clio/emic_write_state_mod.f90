@@ -259,16 +259,10 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
             open(newunit=newunit_id ,file=''//TRIM(REPERTOIRE)//'/incoup'//chf//'.dat',form='unformatted')
 
 !dmr--- For water isotopes variables
-#if ( WISO == 1 && ISOOCN >= 1 )
-            open(newunit=wisocpl_restart_id,file=''//TRIM(REPERTOIRE)//'/wisocpl_restart.dat', form='unformatted')
-#endif
 
             call ec_wrendcoup
 
             close(newunit_id)
-#if ( WISO == 1 && ISOOCN >= 1 )
-            close(wisocpl_restart_id)
-#endif
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr  Write section: ICEBERGS
@@ -487,36 +481,6 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 
 !dmr water isotopes in the CLIO ocean if any .... just need to copy the restart file
 
-#if ( ISOOCN >= 1 )
-          COMMANDE='cp '//'wisoocn_restart.dat '//TRIM(REPERTOIRE)//'/.'
-
-!dmr --- intel fortran version
-
-#if ( IFORT_USAGE == 1 )
-            WRITE(*,*) "test ", TRIM(COMMANDE)
-            ETAT = SYSTEMQQ(TRIM(COMMANDE))
-            WRITE(*,*) 'Resultat du cp : ', ETAT
-#else
-
-!dmr --- pgi fortran version
-
-#if ( PGIFORTRAN == 1 )
-
-            call system(TRIM(COMMANDE))
-
-#else
-
-!dmr --- gnu fortran version
-
-            call EXECUTE_COMMAND_LINE(TRIM(COMMANDE), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du cp : ', resultat
-            endif
-
-#endif /* on PGI FORTRAN */
-#endif /* on IFORT_USAGE */
-
-#endif /* on ISOOCN */
 
             endif ! ocean not prescribed
 

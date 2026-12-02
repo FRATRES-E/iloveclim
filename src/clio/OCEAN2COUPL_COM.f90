@@ -84,11 +84,6 @@
 
       use ocean_bndcon_mod, only: ocn_bndcon, BNDCON_SST, BNDCON_SIC, BNDCON_TSI, BNDCON_HIC, BNDCON_HSN, oc2at
 
-#if ( ISOOCN >= 2 )
-      USE isoatm_mod, ONLY: ratio_oceanatm
-      USE iso_param_mod, ONLY: ieau17, ieaud
-      USE para0_mod, only: owisostrt, owisostop, oc2atwisoindx
-#endif
 
       use para0_mod, only: imax, jmax
       use para_mod,  only:
@@ -101,9 +96,6 @@
       implicit none
 
       integer ix,jy
-#if ( ISOOCN >= 2 )
-      INTEGER :: iz, iatmwiso
-#endif
       real*8 zfld(imax,jmax)
 
 ! *** SST
@@ -115,22 +107,6 @@
       enddo
       call oc2at(zfld,ocn_bndcon(:,:,BNDCON_SST))
 
-#if ( ISOOCN >= 2 )
-! [NOTA] Loop here should be on the ocean part, hence owisostrt -> owisostop
-      do iz = owisostrt, owisostop
-! *** 17O, 18O, DH
-      do ix = 1, imax
-        do jy = 1, jmax
-          zfld(ix,jy) = scal(ix,jy,ks2,iz)
-        enddo
-      enddo
-      ! [NOTA] in the after-following call, the index should be oceanic
-      !        need to convert the index from oceanic to atmospheric
-      !        (only 17 -> 2H)
-      call oc2atwisoindx(iz,iatmwiso)
-      call oc2at(zfld,ratio_oceanatm(:,:,iatmwiso))
-      enddo ! on iz, wisos ...
-#endif
 
 ! *** ICE fraction
 

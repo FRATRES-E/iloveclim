@@ -58,9 +58,6 @@
      &                   , yforc, filcor, scalwr
       use varno_mod,  only: nvrl, ltyp
 
-#if ( ISOOCN >= 1 )
-      use para0_mod, only: owatert, isoocn_restart
-#endif
 #if ( WISOOCN == 1 )
       use para0_mod, only: io_wiso0                  ! dmr&clo wiso:3b:0010
 #endif
@@ -107,11 +104,7 @@
       real(dblp)  :: ecc, pstar
 
       character*70 line
-#if ( ISOOCN >= 1 )
-      real  tmpzfluxm,tmpzfluxms(owatert)
-#else
       real  tmpzfluxm,tmpzfluxms
-#endif
       integer ios
 !--instructions "data" :
 ! [SCRPTCOM] #include "datadc.com"
@@ -781,23 +774,10 @@ cnb keep bering value in memory
      &       file='startdata/correcw.dat',form='formatted')
         ios=0
         do while (ios==0)
-#if ( ISOOCN >= 1 )
-        if (isoocn_restart.NE.0) then
-!dmr --- Pour les isotopes, j'ai besoin d'un format specifiant
-         read(correcw_dat_id,'(6E25.18)',end=974,iostat=ios) tmpzfluxm,tmpzfluxms
-         zfluxm=tmpzfluxm
-         zfluxms=tmpzfluxms ! 2 is salt there ...
-        else
-         read(correcw_dat_id,*,end=974,iostat=ios) tmpzfluxm,tmpzfluxms(2)
-         zfluxm=tmpzfluxm
-         zfluxms(2)=tmpzfluxms(2) ! 2 is salt there ...
-        endif
-#else
 ! S'il n'y a qu'une valeur sur la ligne => tmc & ios>0 => va ligne 974
         read(correcw_dat_id,*,end=974,iostat=ios) tmpzfluxm,tmpzfluxms
         zfluxm=tmpzfluxm
         zfluxms=tmpzfluxms
-#endif
        enddo
 974    if (ios.NE.0)tmc0=tmpzfluxm
        close(correcw_dat_id)

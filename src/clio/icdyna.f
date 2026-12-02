@@ -56,13 +56,9 @@
      &                         1.710523e-3*sqrt(scal(i,j,ks2,2))**3-
      &                         2.154996e-4*scal(i,j,ks2,2)**2)
 
-#if ( ISOOCN >= 1 )
-          phiss(i,j,:) = 0.0 ! phiss with isoocn is on owatert size
-#else
           phiss(i,j,0) = 0.0
           phiss(i,j,1) = 0.0
           phiss(i,j,2) = 0.0
-#endif
 !nb debut
 !          fbrines(i,j) = 0.0
           fluxbrines(i,j)=0.0

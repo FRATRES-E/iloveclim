@@ -13,17 +13,6 @@
       use clio_saltbud_mod, only: sb_icesh, im_mark   ! dmr&clo wiso:3b:0003, 0004
       use comemic_mod, only: flag_snow_to_flux, iyear, nstpyear
 
-#if ( ISOOCN >= 1 )
-      USE iso_param_mod, ONLY : ieau, neauiso, ieau17, ieaud, ieau18
-     & ,delta, rsmow
-
-      use para0_mod,     only : owatert, owisostrt, owisostop, ocnw18
-     & ,oc2atwisoindx
-
-#if ( ISOBERG == 2)
-       USE isoatm_mod, ONLY: dlbmini
-#endif
-#endif
 
 !dmr&afq --- Commented out since code will have to be re-used in CONSEAU
 
@@ -140,23 +129,10 @@
 !fdtcn     Transit variable used to compute the vertical heat flux
 !     at the ocean surface in ice covered regions (local in thersf)
 !
-#if ( ISOOCN >= 1 )
-      real(kind=dblp), dimension(imax,jmax,owatert) :: zhnpbq, zfwat
-#else
       real(kind=dblp), dimension(imax,jmax)         :: zhnpbq, zfwat
-#endif
       real(kind=dblp), dimension(imax,jmax) :: fdtcn, zhgbqp, ain, zinda, ifvt
      >               , qdtcn, qlbsbq
-#if ( ISOOCN >= 1 )
-!      dimension DUM(neauiso), pme(neauiso), zisowatsur(neauiso)
-!      dimension variso(neauiso)
-      real, dimension(owatert) :: DUM, pme, zisowatsur, variso
-      integer :: atmisoindx, iz
-      real(kind=dblp) :: totisotop, volocean
-      character*10 varisonm
-#else
       real :: DUM, pme
-#endif
       common/lowat/ zfwat
 !     dimension rrro(imax,jmax),dd1o(imax,jmax),dd2o(imax,jmax)
 !dmr @-@ iceb0
@@ -299,34 +275,8 @@
       raptime=ddtb/86400.
       do j=js1,js2
          do i=is1(j),is2(j)
-#if ( ISOOCN >= 1 )
-#if ( 0 )
-!dmr --- Background checking of fluxes ...
-          k = ieau18
-          variso(:) = fwat(i,j,:)
-          varisonm = "fwat_thsf0"
-
-!          if ((variso(k)*variso(ieau)).LT.0.0d0) then
-!           WRITE(*,*) "Inconsistent sign in variso: ", varisonm
-!           WRITE(*,*) variso(k),variso(ieau), i, j
-!           WRITE(*,*) zhnpbq(i,j,k), zhnpbq(i,j,ieau)
-!           WRITE(*,*) dmnbq(i,j)
-!          endif
-
-          if (abs(variso(k)).gt.abs(variso(ieau)*1.0E-1)) then
-            WRITE(*,*) "Too much isotopes in: ",varisonm, i,j
-            WRITE(*,*) variso(k), variso(ieau)
-            WRITE(*,*) delta(variso(:),k)
-            WRITE(*,*) dmnbq(i,j)
-            READ(*,*)
-          endif
-#endif
-            zhnpbq(i,j,:) = raptime * hnplbq(i,j,:)
-            zfwat(i,j,:)  = raptime * fwat(i,j,:)
-#else
             zhnpbq(i,j) = raptime * hnplbq(i,j)
             zfwat(i,j)  = raptime * fwat(i,j)
-#endif
          enddo
       enddo
 
@@ -417,22 +367,12 @@
 !
 !-- Snow accumulation.
 !
-#if ( ISOOCN >= 1 )
-! dmr --- zhnpbq has dimension owatert
-            zhnpbq(i,j,:) = zhnpbq(i,j,:)*rhoesn
-#else
             zhnpbq(i,j) = zhnpbq(i,j)*rhoesn
-#endif
 !
 !-- Partial computation of the lead energy budget and
 !-- determination of qcmbq.
 !
-#if ( ISOOCN >= 1 )
-! dmr --- zhnpbq has dimension owatert
-            zfontn     = zhnpbq(i,j,ieau)*xln/ddtb
-#else
             zfontn     = zhnpbq(i,j)*xln/ddtb
-#endif
 !     if (icoupl .eq. 0) then
 !     zfnsol     = zemise*ratbqo(i,j)-zemise*stefan*
 !     &                 scal(i,j,ks2,1)*scal(i,j,ks2,1)*
@@ -493,11 +433,7 @@
       call gather(nbpb,albqb,albq,npb)
       call gather(nbpb,hgbqb,hgbq,npb)
       call gather(nbpb,hnbqb,hnbq,npb)
-#if ( ISOOCN >= 1 )
-      call gather(nbpb,hnpbqb,zhnpbq(:,:,ieau),npb)
-#else
       call gather(nbpb,hnpbqb,zhnpbq,npb)
-#endif
       call gather(nbpb,fsolgb,fsolg,npb)
       call gather(nbpb,fbbqb,fbbq,npb)
       call gather(nbpb,thcmb,thcm,npb)
@@ -815,14 +751,6 @@
 !mab: pme is in kg/m2/s
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 
-#if ( ISOOCN >= 1 )
-! dmr --- pme has dimension owatert
-          pme(:)        =  ! ### see comment above ... -fevabq(i,j)*albq(i,j)
-     &            (zfwat(i,j,:)-zhnpbq(i,j,:)*(1.-ain(i,j))*rhon
-     &                  -dmnbq(i,j)*rsmow(:)
-     &                  )/ddtb
-
-#else
 ! fevabq Evaporation flux [?] >> [kg /m2 step] > 0
 ! albq Leads Fraction [1]
 ! fwat Freshwater flux [kg /m2 step] < ec_co2oc ? sumofwf
@@ -836,7 +764,6 @@
      &           -dmnbq(i,j))
      &           /ddtb
 
-#endif
 
 !dmr !!! frapsav is a remnant of old code and is zero in coupled mode
 !
@@ -846,18 +773,6 @@
 !
 !dmr !!! frapsav is a remnant of old code and is zero in coupled mode
 !mab: DUM is in m
-#if ( ISOOCN >= 1 )
-!dmr --- all variables with dimension owatert ...
-          DUM(:) = (pme(:)/rho0
-! ### see comment above     & + frapsav(i,j) * dzsdts
-     &) *ddtb
-          phiss(i,j,0) = -DUM(ieau)
-     &                   +phiss(i,j,0)
-
-! dmr --- To add the fwatconseau flux with conservation, just use:
-! dmr ---   DUM(:) = DUM(:) + fwatconseau(i,j)*ddtb*isotopic_content_to_determine
-
-#else
 ! [m / step] =  [kg /m2 s] / [kg/m3] + [1][m/s] ) * [s/step]
             DUM = (pme/rho0 + frapsav(i,j) * dzsdts) *ddtb
 
@@ -874,7 +789,6 @@
 
             phiss(i,j,0) = -DUM
      &           +phiss(i,j,0)
-#endif
 
 !-dmr&afq --- update-2019-04-17
 !- #if ( CONSEAU == 1 )
@@ -896,14 +810,8 @@
 !dbug     endif
 
 ! water surface / thickness of the first layer
-#if ( ISOOCN >= 1 )
-! dmr --- all variables with dimension owatert
-          watsur = -DUM(ieau) * unsdz(ks2) ! water flux at the surface that is used for other tracers
-          zisowatsur(:) = -DUM(:) * unsdz(ks2) ! same for isotopes ...
-#else
 !     [1/step] = [m/step] [1/m]
             watsur = -DUM * unsdz(ks2)
-#endif
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 ! dmr&afq --- Update of the Temperature flux ...
@@ -977,25 +885,6 @@
 !cfc      phiss(i,j,4) = watsur*scs(i,j,4)
 !cfc &                   +phiss(i,j,4)
 
-#if ( ISOOCN >= 1 )
-! dmr --- Problem here phiss has dimension 0:nsmax !!!
-! dmr      but zisowatsur is owatert
-! dmr --- Hence conversion needed.
-
-
-        do iz = owisostrt, owisostop ! array nsmax ...
-
-           call oc2atwisoindx(iz,atmisoindx)
-           phiss(i,j,iz) =  phiss(i,j,iz) + zisowatsur(atmisoindx)
-
-        enddo
-
-! dmr ISO2        DO iz = ieau17, ieaud
-! dmr ISO2
-! dmr ISO2           phiss(i,j,iz) = phiss(i,j,iz) + zisowatsur(iz)
-! dmr ISO2
-! dmr ISO2        ENDDO
-#endif
 
 #if ( CONSEAU == 1 && HEATCALV == 1 && ICEBERG < 2)
 
@@ -1291,97 +1180,6 @@
 !    &                   ficebergs/(areicebs*86400)
 !mab: comment for mouchard
 !      write(mouchard_id,*) 'flux iceb2',fnor,fsud
-#if ( ISOOCN >= 1 )
-
-
-! dmr --- ISO2
-! dmr ---   zflux0s has dimensions owatert
-! dmr ---   phiss   has dimensions 0:nsmax
-
-! mean value of phiss(i,j,iz)
-        zflux0s(:)=0.0
-
-
-        iz = 2 !salt !!!
-
-        do j=js1,js2
-         do i=is1(j),is2(j)
-           zflux0s(iz)=zflux0s(iz)+aire(i,j)*tms(i,j,ks2)
-     >             *(phiss(i,j,iz))
-         enddo
-        enddo
-
-! dmr --- Loop should be on indexes for phiss: owisostrt -> owisostop
-        do iz = owisostrt, owisostop
-
-        call oc2atwisoindx(iz,atmisoindx)
-
-        do j=js1,js2
-         do i=is1(j),is2(j)
-           zflux0s(atmisoindx)=zflux0s(atmisoindx)+aire(i,j)*tms(i,j,ks2)
-     >             *(phiss(i,j,iz))
-         enddo
-        enddo
-
-        enddo
-
-        zflux0s(:)=zflux0s(:)/zurfow
-
-!PB        write(mouchard_id,*) 'zflux salt',zflux0s(2),phiss(15,15,2)
-
-! mean value of phiss2 set to zero on average
-
-        dum(:)=zfluxms(:)*vcor
-
-        iz = 2 ! salt
-
-        do j=js1,js2
-         do i=is1(j),is2(j)
-           phiss(i,j,iz)=phiss(i,j,iz)-dum(iz)*tms(i,j,ks2)
-         enddo
-        enddo
-
-!dmr --- Correction as well for the isotopes ...
-! dmr --- Loop should be on indexes for phiss: owisostrt -> owisostop
-
-        do iz = owisostrt, owisostop
-
-        call oc2atwisoindx(iz,atmisoindx)
-
-       do j=js1,js2
-         do i=is1(j),is2(j)
-           phiss(i,j,iz)=phiss(i,j,iz)-dum(atmisoindx)*tms(i,j,ks2)
-         enddo
-       enddo
-
-      enddo
-
-!dmr --- Calcul du delta 18 global de l ocean
-      totisotop=0.0
-      volocean=0.0
-      do i=1,imax
-        do j=1,jmax
-          do k=1,kmax
-          volocean=volocean+aire(i,j)*dz(k)*tms(i,j,k)
-          totisotop=totisotop+scal(i,j,k,ocnw18)*aire(i,j)*dz(k)
-     & *tms(i,j,k)
-          enddo
-        enddo
-      enddo
-      totisotop=totisotop/volocean
-      IF (MOD(istep,360).EQ.0) then
-       WRITE(*,*) "Mean delta18O ocean: ", istep,
-     &(totisotop/rsmow(ieau18)-1.0)*1000.0
-
-      ENDIF
-
-!#if ( OOISO == 1 )
-!      totisotop2=totisotop
-!      d18Omar = ((totisotop/rsmow(ieau18))-1.0)*1000.0
-!      print *, 'd18Omar', d18Omar
-!#endif
-
-#else
 
 ! calculate the mean value and substract ( conserve it globally)
 ! mean value of phiss(i,j,2)
@@ -1419,7 +1217,6 @@
            phiss(i,j,2)=phiss(i,j,2)-dum*tms(i,j,ks2)
          enddo
       enddo
-#endif
 
 
 ! Iceshelf melting
@@ -1889,7 +1686,7 @@ c     [m/step] = [m3/s]/[m2]*[s/step]
 !     OUTPUTS:
 !       f_uncor                 >> w_uncor
 !---+----1----+----2----+----3----+----4----+----5----+----6----+----7-|--+----|
-#if ( ISOOCN >= 1 || ISOBERG == 2 )
+#if ( ISOBERG == 2 )
        USE iso_param_mod, ONLY: neauiso,rsmow, ieau17, ieau18, ieaud
        USE isoatm_mod, ONLY: dlbmini
        use para0_mod, only: ocnw17, ocnw18, ocnw2h
@@ -1897,9 +1694,6 @@ c     [m/step] = [m3/s]/[m2]*[s/step]
 
       INTEGER, INTENT(IN) :: im, jm, km, isurf
 !mab: for including isotopes in calving flux and runoff
-#if ( ISOOCN >= 1 )
-      INTEGER :: iz
-#endif
 
       REAL, DIMENSION(im,jm), INTENT(IN) :: waterheight
       REAL, DIMENSION(im,jm,km), INTENT(IN) :: scsloc
@@ -1929,7 +1723,7 @@ c     [m/step] = [m3/s]/[m2]*[s/step]
          phissloc(:,:,2) = -waterheight(:,:)*unsdzed(isurf)
      &        *scsloc(:,:,2)+phissloc(:,:,2)
 
-#if ( ISOOCN >= 1 || ISOBERG == 2 ) /* is water isotopes, then specify a water isotopic content */
+#if ( ISOBERG == 2 )
          phissloc(:,:,ocnw18) = -waterheight(:,:)*unsdzed(isurf)
      &        *(dlbmini(ieau18) + 1.00 ) *rsmow(ieau18)+phissloc(:,:,ocnw18)
          phissloc(:,:,ocnw17) = -waterheight(:,:)*unsdzed(isurf)

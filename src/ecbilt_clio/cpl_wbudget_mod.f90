@@ -234,11 +234,7 @@
 
           do j = js1, js2
             do i = is1(j), is2(j)
-#if ( ISOOCN >= 1 )
-              f(F_O) = f(F_O) + fwat(i,j,1)*aire(i,j)*tms(i,j,ks2)
-#else
               f(F_O) = f(F_O) + fwat(i,j)*aire(i,j)*tms(i,j,ks2)
-#endif
               f(F_W) = f(F_W) - phiss(i,j,0)*aire(i,j)*tms(i,j,ks2)
               surf   = surf + aire(i,j)*tms(i,j,ks2)
               sb = scal(i,j,kfs(i,j),2)
@@ -252,11 +248,7 @@
 
           call salinity(sal, vol)
           f(F_S) = -(sal - sal_last)/sal_last*vol*rho0
-#if ( ISOOCN >= 1 )
-          f(F_C) = zfluxms(2)*vcor*dz(ks2)*surf/sal*rho0
-#else
           f(F_C) = zfluxms*vcor*dz(ks2)*surf/sal*rho0
-#endif
           sal_last = sal
 
         end subroutine fluxes
@@ -310,9 +302,9 @@
                                ' Rw = dO - Fw, Rs = Fw + dS - Fo, dT = Ral + Roi - Rcp'
             write(unit, '(a)') '# Fb = water out through the column bottoms, Fs = freshwater from the mean salinity,'//   &
                                ' Fc = freshwater equivalent of the vcor salt correction, Rb = dO - Fw + Fb'
-            write(unit, '(a,7(a,i0))') '# not counted, flags:', ' ICEBERG=', ICEBERG, ' ISM=', ISM, ' CONSEAU=',     &
+            write(unit, '(a,6(a,i0))') '# not counted, flags:', ' ICEBERG=', ICEBERG, ' ISM=', ISM, ' CONSEAU=',     &
                                        CONSEAU, ' UNCORFLUX=', UNCORFLUX, ' APPLY_UNCORFWF=', APPLY_UNCORFWF,           &
-                                       ' iobclin=', iobclin, ' ISOOCN=', ISOOCN
+                                       ' iobclin=', iobclin
             write(unit, '(a)') '# year month nday     A             L             O             I             S'//     &
                                '             dA            dL            dO            dI            dS'//            &
                                '            Fa            Fo            Fw            Fb            Fs'//            &

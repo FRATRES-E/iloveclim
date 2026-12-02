@@ -225,15 +225,13 @@
               write(*,*) "wiso_restart_coupler: WATER EVAPORATION DIFFERS from the coupler restart: ratios applied"
             endif
             clevap(:,:,iwat16:iwat2h) = 0.0_dblp
-#if ( ISOOCN < 1 )
           else
-            ! no isotope restart: first step at the initial vapour composition (with ISOOCN >= 1, the legacy
-            ! wisocpl_restart.dat read of ec_initcoup is kept)
+            ! no isotope restart: first step at the initial vapour composition (the legacy wisocpl_restart.dat
+            ! of ec_initcoup is removed, wiso:3b:0012)
             do k = iwat16, iwat2h
               coevap(:,:,k) = r_vap_init(k)*we
             enddo
             clevap(:,:,iwat16:iwat2h) = 0.0_dblp
-#endif
           endif
 
         end subroutine wiso_restart_coupler

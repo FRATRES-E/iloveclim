@@ -103,8 +103,11 @@
 #if defined(ISOLBM) || defined(WISOLND) || defined(WISOLND_RESTART)
 #error "ISOLBM, WISOLND and WISOLND_RESTART were removed in wiso:3a:0001: land_iso_mode in wisoatm.nml"
 #endif
-#if ( ISOOCN != 0 )
-#error "ISOOCN: the legacy ocean isotope coupling is replaced by WISOOCN (wiso:3b:0010, ROADMAP D73)"
+#ifdef ISOOCN
+#error "ISOOCN is removed (wiso:3b:0012): the ocean isotopes are WISOOCN (ROADMAP D73); delete ISOOCN from the flags"
+#endif
+#if ( ISOBERG == 2 )
+#error "ISOBERG = 2 needs the legacy ISOOCN tracers (removed in wiso:3b:0012); to rebuild with WISOOCN (ROADMAP O59)"
 #endif
 ! dmr&clo wiso:3b:0010 scope of the ocean isotopes (D73)
 #if ( WISOOCN != 0 && WISOOCN != 1 )

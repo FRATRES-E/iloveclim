@@ -118,18 +118,14 @@
 
 !   (ISOLBM, WISOLND and WISOLND_RESTART removed in wiso:3a:0001: land_iso_mode in wisoatm.nml)
 
-!
-! 0 do not link surface oceanic isotopic content to atmosphere (fixed values for ratio_oceanatm)
-! 1 water isotopes are computed in ocean but not updated in the surface ocean for atmosphere (semi-coupled mode) Requires WISO == 1
-! 2 water isotopes are computed in ocean ("ratio_ocean" prognostic) Requires WISO == 1
-!   (legacy ocean isotope coupling, not available until its migration, ROADMAP step 3)
-!
-#define ISOOCN 0
+!   (ISOOCN, the legacy ocean isotope coupling 0/1/2, removed in wiso:3b:0012: WISOOCN below, ocean_iso_mode in
+!   wisoatm.nml)
+
 ! New iso switches should be 0/1
 #define WISOOCN 0
 ! dmr&clo wiso:3b:0010 WISOOCN = 1: water isotope tracers in the CLIO ocean (R16, R17, R18, RD; ROADMAP D73), settings in
 !         group wisoocn_nml of wisoatm.nml. Needs WISO = 1; not with OCYCC, ICEBERG = 2 or CONSEAU (stops at compile
-!         time), nor with BATHY (change_grid fills new ocean cells for T and S only). ISOOCN (legacy) must stay 0.
+!         time), nor with BATHY (change_grid fills new ocean cells for T and S only). ISOOCN (legacy) removed in 3b:0012.
 
 !0 do not link ice-sheet isotopic content to icebergs
 !1 do link ice-sheet isotopic content to icebergs

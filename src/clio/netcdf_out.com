@@ -4,24 +4,18 @@
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 
       integer ldim
-#if ( OCYCC == 1  && PATH == 0  && ISOOCN == 0 && CORAL == 0 && OOISO == 0 && F_PALAEO_FWF == 0)
+#if ( OCYCC == 1 && PATH == 0 && CORAL == 0 && OOISO == 0 && F_PALAEO_FWF == 0 )
       parameter (ldim=45)
-#elif ( OCYCC == 1  && PATH == 0  && ISOOCN == 0 && CORAL == 0 && OOISO == 0 && F_PALAEO_FWF == 1)
+#elif ( OCYCC == 1 && PATH == 0 && CORAL == 0 && OOISO == 0 && F_PALAEO_FWF == 1 )
       parameter (ldim=46)
-#elif ( OCYCC == 1 && PATH >= 1 && ISOOCN == 0 )
+#elif ( OCYCC == 1 && PATH >= 1 )
       parameter (ldim=51)
-#elif ( OCYCC == 1 && PATH >= 1 && ISOOCN >= 1 &&  OOISO == 0 )
-      parameter (ldim=54)
-#elif ( OCYCC == 0 && ISOOCN >= 1 )
-      parameter (ldim=34)
-#elif ( OCYCC == 1 && PATH == 0 && ISOOCN == 0 && CORAL == 1 )
+#elif ( OCYCC == 1 && PATH == 0 && CORAL == 1 )
       parameter (ldim=52)
 #elif ( OCYCC == 0 && F_PALAEO_FWF == 1 || CONSEAU == 1 )
       parameter (ldim=32)
-#elif ( OCYCC == 1 && PATH == 0 && ISOOCN == 0 && OOISO == 1 )
+#elif ( OCYCC == 1 && PATH == 0 && OOISO == 1 )
       parameter (ldim=48)
-#elif ( OCYCC == 1 && PATH == 1 && ISOOCN >= 1 && OOISO == 1 )
-      parameter (ldim=57)
 #else
       parameter (ldim=31)
 #endif
@@ -152,11 +146,6 @@
      &  IDoo2_4,      ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     &  IDoo17,     ! /* #32 or #52 */
-     &  IDoo18,     ! /* #33 or #53 */
-     &  IDoohd,     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IDoutFWF,   ! /* #32 or #52 # or 46*/
 #endif
@@ -247,11 +236,6 @@
      &  IMoo2_4,      ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     &  IMoo17,     ! /* #32 or #52 */
-     &  IMoo18,     ! /* #33 or #53 */
-     &  IMoohd,     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IMoutFWF,   ! /* #32 or #52 */
 #endif
@@ -341,11 +325,6 @@
      &  IAoo2_3,      ! /* #53 */
      &  IAoo2_4,      ! /* #54 */
 #endif
-#endif
-#if ( ISOOCN >= 1 )
-     &  IAoo17,     ! /* #32 or #52 */
-     &  IAoo18,     ! /* #33 or #53 */
-     &  IAoohd,     ! /* #34 or #54 */
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IAoutFWF,   ! /* #32 or #52 */
@@ -468,11 +447,6 @@
      &  IDoo2_4,      ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     &  IDoo17,     ! /* #32 or #52 */
-     &  IDoo18,     ! /* #33 or #53 */
-     &  IDoohd,     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IDoutFWF,   ! /* #32 or #52 */
 #endif
@@ -554,11 +528,6 @@
      &  IMoo2_4,      ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     &  IMoo17,     ! /* #32 or #52 */
-     &  IMoo18,     ! /* #33 or #53 */
-     &  IMoohd,     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IMoutFWF,   ! /* #32 or #52 */
 #endif
@@ -639,11 +608,6 @@
      &  IAoo2_3,      ! /* #53 */
      &  IAoo2_4,      ! /* #54 */
 #endif
-#endif
-#if ( ISOOCN >= 1 )
-     &  IAoo17,     ! /* #32 or #52 */
-     &  IAoo18,     ! /* #33 or #53 */
-     &  IAoohd,     ! /* #34 or #54 */
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IAoutFWF,   ! /* #32 or #52 */
@@ -752,11 +716,6 @@
      &  lncoo2_4     ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     & ,lncoo17,    ! /* #32 or #52 */
-     &  lncoo18,    ! /* #33 or #53 */
-     &  lncoohd     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lncoutFWF   ! /* #32 or #52 */
 #endif
@@ -840,11 +799,6 @@
      &  lmmoo2_4     ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     & ,lmmoo17,    ! /* #32 or #52 */
-     &  lmmoo18,    ! /* #33 or #53 */
-     &  lmmoohd     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lmmoutFWF   ! /* #32 or #52 */
 #endif
@@ -926,11 +880,6 @@
      &  lamoo2_3,     ! /* #53 */
      &  lamoo2_4     ! /* #54 */
 #endif
-#endif
-#if ( ISOOCN >= 1 )
-     & ,lamoo17,    ! /* #32 or #52 */
-     &  lamoo18,    ! /* #33 or #53 */
-     &  lamoohd     ! /* #34 or #54 */
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lamoutFWF   ! /* #32 or #52 */
@@ -1014,11 +963,6 @@
      &  lncoo2_4     ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     & ,lncoo17,    ! /* #32 or #52 */
-     &  lncoo18,    ! /* #33 or #53 */
-     &  lncoohd     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lncoutFWF   ! /* #32 or #52 */
 #endif
@@ -1098,11 +1042,6 @@
      &  lmmoo2_4     ! /* #54 */
 #endif
 #endif
-#if ( ISOOCN >= 1 )
-     & ,lmmoo17,    ! /* #32 or #52 */
-     &  lmmoo18,    ! /* #33 or #53 */
-     &  lmmoohd     ! /* #34 or #54 */
-#endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lmmoutFWF   ! /* #32 or #52 */
 #endif
@@ -1181,11 +1120,6 @@
      &  lamoo2_3,     ! /* #53 */
      &  lamoo2_4,     ! /* #54 */
 #endif
-#endif
-#if ( ISOOCN >= 1 )
-     &  lamoo17,    ! /* #32 or #52 */
-     &  lamoo18,    ! /* #33 or #53 */
-     &  lamoohd,    ! /* #34 or #54 */
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  lamoutFWF,  ! /* #32 or #52 */

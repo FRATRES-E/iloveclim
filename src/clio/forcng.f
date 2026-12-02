@@ -20,9 +20,6 @@
 
 !dmr [DEPRECATED]      use comemic_mod, only: flgicb
 
-#if ( ISOOCN >= 1 )
-      USE iso_param_mod, ONLY : ieau
-#endif
 
       use const_mod
 
@@ -561,11 +558,7 @@ c~       common / mchd99 / nn99
 !    &         ((3.0*ttat*ttat-1.0)*rrn(i,j,2,mit)-
 !    &          (3.0*ttbt*ttbt-1.0)*rrn(i,j,2,mft))*dtts6+
 !    &               amrn(i,j))/dtt)
-#if ( ISOOCN >= 1 )
-      fwat(i,j,ieau)=max(zero,(rrn(i,j,1,mft)-rrn(i,j,1,mit))/dtt-
-#else
       fwat(i,j)=max(zero,(rrn(i,j,1,mft)-rrn(i,j,1,mit))/dtt-
-#endif
      &         ((3.0*ttat*ttat-1.0)*rrn(i,j,2,mit)-
      &          (3.0*ttbt*ttbt-1.0)*rrn(i,j,2,mft))*dtts6+
      &         amrn(i,j))

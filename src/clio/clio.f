@@ -238,9 +238,6 @@ c~       dimension irn(imax,8), jrn(jmax,8)
 !         write(clio3_out_id,*) ' ocn recv initi forc from cpl, itr :', nstart
       endif
 
-#if ( ISOOCN >= 1 )
-      call init_isoocn
-#endif
 #if ( WISOOCN == 1 )
 ! dmr&clo wiso:3b:0010 ocean isotope tracers: settings, restart or cold start (after the CLIO restart and redforc)
       call wisoocn_init
@@ -550,9 +547,6 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
      &   '=> writing of  res'//fchnum(ncfch:)//'.ncdf impossible !'
 !              call savrunb(koutpu,nn99,'res'//fchnumch:)//'.om')
               call savrunb(koutpu,nn99,'res'//fchnum//'.om')
-#if ( ISOOCN >= 1 )
-              call write_isoocn
-#endif
 !     dmr --- Fix for the output
 !              num_clio_res = fchnum(ncfch:)
 !              WRITE(*,*) "num_clio_res : ", num_clio_res, fchnum(ncfch:)
@@ -564,9 +558,6 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
 !              num_clio_res = fchnum(ncfch:)
 !              WRITE(*,*) "num_clio_res : ", num_clio_res, fchnum(ncfch:)
 !     dmr --- End fix
-#if ( ISOOCN >= 1 )
-              call write_isoocn
-#endif
 
 !nb always write mask for restart
 !#if ( BATHY >= 1 )

@@ -17,9 +17,6 @@
       use para0_mod, only: imax, jmax, kmax
       use para_mod,  only: nbsmax, nkb0
 
-#if ( ISOOCN >= 1 )
-      use para0_mod, only: owatert
-#endif
 
       implicit none
 
@@ -195,22 +192,14 @@
                                                   , runoff, sdvt=0.0d0
       real(kind=8), dimension(imax,jmax)         :: tairox = 0.0d0, tairoy = 0.0d0 ! [NOTA] dummy init
 
-#if ( ISOOCN >= 1 )
-      real(kind=8), dimension(imax,jmax,owatert) :: hnplbq
-#else
       real(kind=8), dimension(imax,jmax)         :: hnplbq
-#endif
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! ---  Block "comca"
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
       real(kind=8), dimension(imax,jmax)         :: fcm2
-#if ( ISOOCN >= 1 ) 
-      real(kind=8), dimension(imax,jmax,owatert) :: fwat
-#else
       real(kind=8), dimension(imax,jmax)         :: fwat, fwruno
-#endif
       real(kind=8), dimension(imax,jmax,0:kmax+1):: reslum
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|

@@ -87,9 +87,6 @@
      use comcoup_mod,  only: sumiceb
 #endif      
 
-#if ( ISOOCN >= 1 )
-      USE iso_param_mod, ONLY : ieau, neauiso, ieau18, delta, rsmow
-#endif
 
 #if ( CONSEAU == 1 || F_PALAEO_FWF == 1 )
       use varsCONSEAU_mod, only:  flux_gris2ecb, fwatconseau
@@ -145,13 +142,6 @@
 #endif
        INTEGER(kind=ip):: ix,jy
 
-#if ( ISOOCN >= 1 )
-! variable to store the water and its isotopes from the atm to the ocn
-! this variable is on the atmospheric water isotope count
-       REAL(kind=dblp), DIMENSION(neauiso) :: variso
-       CHARACTER(LEN=10) :: varisonm
-       INTEGER(kind=ip) :: i,j,k, iz
-#endif
 
 
 !dmr ---  Former implicit variables
@@ -199,43 +189,6 @@
         enddo
       enddo
 ! *** net fresh water flux over ocean/sea-ice
-#if ( ISOOCN >= 1 )
-! here the loop is:
-!     1 = water
-!     2 = 1H_216O
-!     3 = 1H_217O
-!     4 = 1H_218O
-!     5 = 2H1H16O
-
-      DO iz=ieau, neauiso
-      call at2oc(sumofwf(:,:,iz),zfld)
-           areat=0.
-           x1=280*pi/180
-           x2=360*pi/180
-           y1=20*pi/180
-           y2=50*pi/180
-
-      do ix = 1, imax
-        do jy = 1, jmax
-        ! [NOTA] in fwat, the last dimension is owatert
-        !        namely:
-        !        1 = water
-        !        2 = salinity [never used outside this loop, water flux]
-        !        3 -> 5 = isotopes
-        !        So it is strangely coherent with atmosphere for the
-        !         wrong reason ... ;-)
-          fwat(ix,jy,iz) = -zfld(ix,jy)*86400.*1000.
-
-!#if ( ISM == 1 )
-!        if (flgism) then
-!          fwat(ix,jy)=fwat(ix,jy)+(frwism(ix,jy)*86400.*1000.)
-!        endif
-!#endif
-        enddo
-      enddo
-
-      enddo ! iso_loop
-#else
 
       call at2oc(sumofwf,zfld)
            areat=0.
@@ -254,7 +207,6 @@
         enddo
       enddo
 
-#endif
 
 ! dmr Adding the runoff into the coupler, to be used as a diagnostic variable only!
 
@@ -330,12 +282,7 @@
          do ix = 1, imax
             do jy = 1, jmax
                if ((zlont(ix,jy).le.x2).and.(zlont(ix,jy).ge.x1).and.(zlatt(ix,jy).le.y2).and.(zlatt(ix,jy).ge.y1)) then
-#if ( ISOOCN >= 1 )
-                  fwat(ix,jy,ieau)=fwat(ix,jy,ieau)+((sv*1.E+6/areat)*86400.*1000.)
-                  WRITE(*,*) "Warning ! No isotopes in hysteresis !! "
-#else
                   fwat(ix,jy)=fwat(ix,jy)+((sv*1.E+6/areat)*86400.*1000.)
-#endif
                endif
             enddo
          enddo
@@ -351,33 +298,12 @@
         enddo
       enddo
 ! *** net snowflux over sea-ice
-#if ( ISOOCN >= 1 )
-
-      ! [NOTA] water isotopes dimensionality is the same here as previously
-      DO iz=ieau, neauiso
-      call at2oc(sumisno(:,:,iz),zfld)
-! --- Water isotopes conservation is problematic here!
-! --- I do not see a proper way to do this except by suppressing the max
-! ---  requirement below
-
-! dmr --- UPDATED on 2015-02-11: need to do it anyhow if not water is not conserved at ALL !!
-
-      do ix = 1, imax
-        do jy = 1, jmax
-          hnplbq(ix,jy,iz) = max (zero,zfld(ix,jy)*86400.*1000.)
-        enddo
-      enddo
-! --- Water isotopes conservation?
-      ENDDO
-
-#else
       call at2oc(sumisno,zfld)
       do ix = 1, imax
         do jy = 1, jmax
           hnplbq(ix,jy) = max (zero,zfld(ix,jy)*86400.*1000.)
         enddo
       enddo
-#endif
 ! *** short wave radiation over sea-ice
       call at2oc(sumiswr,zfld)
       do ix = 1, imax

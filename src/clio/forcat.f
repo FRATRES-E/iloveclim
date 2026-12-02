@@ -14,9 +14,6 @@
 
       use global_constants_mod, only: dblp=>dp, ip      
 
-#if ( ISOOCN >= 1 ) 
-      USE iso_param_mod, ONLY : ieau
-#endif
 
       use const_mod
 
@@ -91,28 +88,15 @@ c~       dimension ws(96),zmue(96),zalcnp(96)
               zind1       = max(zero,sign(one,253.0-tabq(i,j)))
               zind2       = max(zero,sign(one,272.0-tabq(i,j)))
               zind3       = max(zero,sign(one,281.0-tabq(i,j)))
-#if ( ISOOCN >= 1 )
-              hnplbq(i,j,ieau) = (zind1+(1.0-zind1)*
-#else
               hnplbq(i,j) = (zind1+(1.0-zind1)*
-#endif
      &                      (zind2*(0.5+(272.0-tabq(i,j))/38.0)+
      &                            (1.0-zind2)
      &                       *zind3*((281.0-tabq(i,j))/18.0)))*
-#if ( ISOOCN >= 1 )
-     &                      fwat(i,j,ieau)
-#else
      &                      fwat(i,j)
-#endif
 
 
-#if ( ISOOCN >= 1 )
-               WRITE(*,*) "forcat : héhé ", fwat(i,j,ieau), ieau
-               fwat(i,j,ieau)=fwat(i,j,ieau)+runoff(i,j)*86400*1000
-#else
                WRITE(*,*) "forcat : héhé ", fwat(i,j), runoff(i,j)
                fwat(i,j)=fwat(i,j)+runoff(i,j)*86400*1000
-#endif
             enddo
           enddo
 !

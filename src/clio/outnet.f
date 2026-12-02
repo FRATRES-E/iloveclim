@@ -47,10 +47,6 @@
 
       use const_mod
 
-#if ( ISOOCN >= 1 )
-      USE iso_param_mod, ONLY : ieau
-      use para0_mod, only: ocnw17, ocnw18, ocnw2h, owatert
-#endif
 
 #if (CALVFLUX > 0 )
       USE iceberg_mod, ONLY : iceflux_in
@@ -99,9 +95,6 @@
 
 !- nn99=2 => ecritures auxiliaires sur fichier "mouchard", unit=99
 c~       common / mchd99 / nn99
-#if ( ISOOCN >= 1 )
-      real*8 zfluxmts(owatert)
-#endif
       common / zfluc / zfluxmt,zfluxmts
 !PB#if ( CALVFLUX == 0 )
       real*8:: calvCLIO(imax,jmax) = 0.0
@@ -157,11 +150,6 @@ c~       common / mchd99 / nn99
 
       common /totalanu/ umm(imax,jmax,kmax),vmm(imax,jmax,kmax),
      &           tmm(imax,jmax,kmax),smm(imax,jmax,kmax),
-#if ( ISOOCN >= 1 )
-     &  oo17m(imax,jmax,kmax),
-     &  oo18m(imax,jmax,kmax),
-     &  oohdm(imax,jmax,kmax),
-#endif
 #if ( OCYCC == 1 )
      &  odocm(imax,jmax,kmax),
      &  odocsm(imax,jmax,kmax),
@@ -210,11 +198,6 @@ c~       common / mchd99 / nn99
 #endif
      &  uma(imax,jmax,kmax),vma(imax,jmax,kmax),
      &  tma(imax,jmax,kmax),sma(imax,jmax,kmax)
-#if ( ISOOCN >= 1 )
-     & ,oo17a(imax,jmax,kmax),
-     &  oo18a(imax,jmax,kmax),
-     &  oohda(imax,jmax,kmax)
-#endif
 #if ( OCYCC == 1 )
      &  ,odoca(imax,jmax,kmax),
      &  odocsa(imax,jmax,kmax),
@@ -447,14 +430,6 @@ c~       common /streamflu/ uuu,vvv
               vma(i,j,k)= 0.0
               tma(i,j,k)= 0.0
               sma(i,j,k)= 0.0
-#if ( ISOOCN >= 1 )
-              oo17m(i,j,k)= 0.0
-              oo18m(i,j,k)= 0.0
-              oohdm(i,j,k)= 0.0
-              oo17a(i,j,k)= 0.0
-              oo18a(i,j,k)= 0.0
-              oohda(i,j,k)= 0.0
-#endif
 #if ( OCYCC == 1 )
               odocm(i,j,k)= 0.0
               odocsm(i,j,k)= 0.0
@@ -955,14 +930,6 @@ c~       common /streamflu/ uuu,vvv
               vma(i,j,k) = vma(i,j,k)+v(i,j,k)
               tma(i,j,k) = tma(i,j,k)+scal(i,j,k,1)
               sma(i,j,k) = sma(i,j,k)+scal(i,j,k,2)
-#if ( ISOOCN >= 1 )
-              oo17m(i,j,k)= oo17m(i,j,k)+scal(i,j,k,ocnw17)
-              oo18m(i,j,k)= oo18m(i,j,k)+scal(i,j,k,ocnw18)
-              oohdm(i,j,k)= oohdm(i,j,k)+scal(i,j,k,ocnw2h)
-              oo17a(i,j,k)= oo17a(i,j,k)+scal(i,j,k,ocnw17)
-              oo18a(i,j,k)= oo18a(i,j,k)+scal(i,j,k,ocnw18)
-              oohda(i,j,k)= oohda(i,j,k)+scal(i,j,k,ocnw2h)
-#endif
 #if ( OCYCC == 1 )
               odocm(i,j,k)= odocm(i,j,k)+scal(i,j,k,3)
               odocsm(i,j,k)= odocsm(i,j,k)+scal(i,j,k,4)
@@ -1318,11 +1285,7 @@ c~       common /streamflu/ uuu,vvv
               cmoymo(i,j,46)= cmoymo(i,j,46)+tabq(i,j)
               cmoymo(i,j,47)= cmoymo(i,j,47)+qabq(i,j)
               cmoymo(i,j,48)= cmoymo(i,j,48)+vabq(i,j)
-#if ( ISOOCN >= 1 )
-              cmoymo(i,j,49)= cmoymo(i,j,49)+hnplbq(i,j,ieau)
-#else
               cmoymo(i,j,49)= cmoymo(i,j,49)+hnplbq(i,j)
-#endif
 !mab: added calving flux
               cmoymo(i,j,50) = (calvCLIO(i,j)*0.91)/(86400.*360.)
             enddo
@@ -1557,14 +1520,6 @@ c~       common /streamflu/ uuu,vvv
      &                     +(1-tms(i,j,k))*spval
                   wmm(i,j,k)= tms(i,j,k)*wmm(i,j,k)*usnjm*86400.
      &                   +(1-tms(i,j,k))*spval
-#if ( ISOOCN >= 1)
-                  oo17m(i,j,k)= tms(i,j,k)*oo17m(i,j,k)*usnjm
-     &                     +(1-tms(i,j,k))*spval
-                  oo18m(i,j,k)= tms(i,j,k)*oo18m(i,j,k)*usnjm
-     &                     +(1-tms(i,j,k))*spval
-                  oohdm(i,j,k)= tms(i,j,k)*oohdm(i,j,k)*usnjm
-     &                     +(1-tms(i,j,k))*spval
-#endif
 #if ( OCYCC == 1 )
                   odocm(i,j,k)= tms(i,j,k)*odocm(i,j,k)*usnjm
      &                     +(1-tms(i,j,k))*spval
@@ -1675,14 +1630,6 @@ c~       common /streamflu/ uuu,vvv
      &          status=write_3d(ncidm,IMv   ,vmm,kmax  ,iMtimrec)
               if (lmmw   )
      &          status=write_3d(ncidm,IMw   ,wmm,kmax+1,iMtimrec)
-#if ( ISOOCN >= 1)
-              if (lmmoo17)
-     &          status=write_3d(ncidm,IMoo17,oo17m,kmax  ,iMtimrec)
-              if (lmmoo18)
-     &          status=write_3d(ncidm,IMoo18,oo18m,kmax  ,iMtimrec)
-              if (lmmoohd)
-     &          status=write_3d(ncidm,IMoohd,oohdm,kmax  ,iMtimrec)
-#endif
 #if ( OCYCC == 1 )
               if (lmmodoc)
      &          status=write_3d(ncidm,IModoc,odocm,kmax  ,iMtimrec)
@@ -1793,11 +1740,6 @@ c~       common /streamflu/ uuu,vvv
                   vmm(i,j,k)= 0.0
                   tmm(i,j,k)= 0.0
                   smm(i,j,k)= 0.0
-#if ( ISOOCN >= 1)
-                  oo17m(i,j,k)= 0.0
-                  oo18m(i,j,k)= 0.0
-                  oohdm(i,j,k)= 0.0
-#endif
 #if ( OCYCC == 1 )
                   odocm(i,j,k)= 0.0
                   odocsm(i,j,k)= 0.0
@@ -2246,11 +2188,7 @@ c~       common /streamflu/ uuu,vvv
 
       zfluxm=zfluxmt/yeaday
       zfluxms=zfluxmts/yeaday
-#if ( ISOOCN >= 1 )
-      write(correcwdat_id,'(6E25.18)') zfluxm,zfluxms
-#else
       write(correcwdat_id,*) zfluxm,zfluxms
-#endif
       zfluxmt=0.0
       zfluxmts=0.0
 
@@ -2736,14 +2674,6 @@ c~       common /streamflu/ uuu,vvv
      &                     +(1-tms(i,j,k))*spval
                 sma(i,j,k)= tms(i,j,k)*sma(i,j,k)*usnja
      &                     +(1-tms(i,j,k))*spval
-#if ( ISOOCN >= 1)
-                  oo17a(i,j,k)= tms(i,j,k)*oo17a(i,j,k)*usnja
-     &                     +(1-tms(i,j,k))*spval
-                  oo18a(i,j,k)= tms(i,j,k)*oo18a(i,j,k)*usnja
-     &                     +(1-tms(i,j,k))*spval
-                  oohda(i,j,k)= tms(i,j,k)*oohda(i,j,k)*usnja
-     &                     +(1-tms(i,j,k))*spval
-#endif
 #if ( OCYCC == 1 )
                   odoca(i,j,k)= tms(i,j,k)*odoca(i,j,k)*usnja
      &                     +(1-tms(i,j,k))*spval
@@ -2873,14 +2803,6 @@ c~       common /streamflu/ uuu,vvv
      &        status=write_3d(ncida,IAv   ,vma,kmax  ,iAtimrec)
             if (lamw   )
      &        status=write_3d(ncida,IAw   ,wma,kmax+1,iAtimrec)
-#if ( ISOOCN >= 1)
-              if (lamoo17)
-     &          status=write_3d(ncida,IAoo17,oo17a,kmax  ,iAtimrec)
-              if (lamoo18)
-     &          status=write_3d(ncida,IAoo18,oo18a,kmax  ,iAtimrec)
-              if (lamoohd)
-     &          status=write_3d(ncida,IAoohd,oohda,kmax  ,iAtimrec)
-#endif
 #if ( OCYCC == 1 )
               if (lamodoc) then
 #if ( debuggy == 1 )
@@ -3132,11 +3054,6 @@ c~       common /streamflu/ uuu,vvv
                 vma(i,j,k)= 0.0
                 tma(i,j,k)= 0.0
                 sma(i,j,k)= 0.0
-#if ( ISOOCN >= 1 )
-              oo17a(i,j,k)= 0.0
-              oo18a(i,j,k)= 0.0
-              oohda(i,j,k)= 0.0
-#endif
 #if ( OCYCC == 1 )
               odoca(i,j,k)= 0.0
               odocsa(i,j,k)= 0.0
@@ -3816,47 +3733,6 @@ c~       common /streamflu/ uuu,vvv
 !        status=nf_put_att_text(ncid,IDsalt,'coordinates',21,
 !     &                         'tlon tlat tdepth time')
       endif
-#if ( ISOOCN >= 1 )
-!
-! ocean OO17:
-!
-      if (lncoo17) then
-        status=nf_def_var(ncid,'oo17',NF_DOUBLE,4,dims,IDoo17)
-        status=nf_put_att_text(ncid,IDoo17,'units',4,'UNIT')
-        status=nf_put_att_text(ncid,IDoo17,'long_name',13,
-     &                              'averaged OO17')
-        status=nf_put_att_double(ncid,IDoo17,
-     &                           'missing_value',NF_DOUBLE,1,spval)
-!        status=nf_put_att_text(ncid,IDoo17,'coordinates',21,
-!     &                         'tlon tlat tdepth time')
-      endif
-!
-! ocean OO18:
-!
-      if (lncoo18) then
-        status=nf_def_var(ncid,'oo18',NF_DOUBLE,4,dims,IDoo18)
-        status=nf_put_att_text(ncid,IDoo18,'units',4,'UNIT')
-        status=nf_put_att_text(ncid,IDoo18,'long_name',13,
-     &                              'averaged OO18')
-        status=nf_put_att_double(ncid,IDoo18,
-     &                           'missing_value',NF_DOUBLE,1,spval)
-!        status=nf_put_att_text(ncid,IDoo18,'coordinates',21,
-!     &                         'tlon tlat tdepth time')
-      endif
-!
-! ocean OOHD:
-!
-      if (lncoohd) then
-        status=nf_def_var(ncid,'oohd',NF_DOUBLE,4,dims,IDoohd)
-        status=nf_put_att_text(ncid,IDoohd,'units',4,'UNIT')
-        status=nf_put_att_text(ncid,IDoohd,'long_name',13,
-     &                              'averaged OOHD')
-        status=nf_put_att_double(ncid,IDoohd,
-     &                           'missing_value',NF_DOUBLE,1,spval)
-!        status=nf_put_att_text(ncid,IDoohd,'coordinates',21,
-!     &                         'tlon tlat tdepth time')
-      endif
-#endif
 
 #if ( OCYCC == 1 )
 !

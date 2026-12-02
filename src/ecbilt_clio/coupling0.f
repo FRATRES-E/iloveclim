@@ -29,9 +29,6 @@
        use iso_param_mod, only: rsmow
        use wiso_restart_mod, only: wiso_restart_coupler
 #endif
-#if ( WISO == 1 && ISOOCN >= 1 )
-       USE iso_param_mod, ONLY : datmini,isolbm_restart
-#endif
 
 #if ( BATHY >= 2 )
        use update_clio_bathy_tools, only: la_date
@@ -170,48 +167,6 @@ c~ #endif
             cleflux(i,j) = 0.
 c~ #if (ISOATM >= 1 )
             clevap(i,j,:)  = 0.
-#if ( ISOOCN >= 1 && WISO == 1 )
-
-!dmr ### Lignes suivantes fausses ... doivent être remplacées par une relecture propre des isotopes dans le coupler ...
-!dmr --- Initialisation barbare ...
-! dmr ###            DO k=ieau+1,neauiso
-! dmr ###              coevap(:,:,k) = coevap(:,:,ieau) * ( datmini(k) + 1.0d0 )
-! dmr ###     &                          * rsmow(k)
-! dmr ###            ENDDO
-
-!mab: NEED restart file for that! if no restart wanted -> don't try to open it!
-
-        IF (isolbm_restart .EQ. 1) THEN
-
-        open(newunit=incoup_dat_id,file='startdata/wisocpl_restart.dat'
-     >              ,form='unformatted')
-        do k=iwater+1,nwisos
-          read(incoup_dat_id) coevap(:,:,k)
-        enddo
-        do k=iwater+1,nwisos
-          read(incoup_dat_id) sumofwf(:,:,k)
-        enddo
-        do k=iwater+1,nwisos
-          read(incoup_dat_id) sumisno(:,:,k)
-        enddo
-        close(incoup_dat_id)
-
-
-        ELSE
-
-!dmr --- Initialisation barbare ...
-          DO k=iwater+1,nwisos
-            coevap(:,:,k) = coevap(:,:,iwater) * ( datmini(k) + 1.0d0 )
-     &                          * rsmow(k)
-            sumofwf(:,:,k) = sumofwf(:,:,k) * ( datmini(k) + 1.0d0 )
-     &                          * rsmow(k)
-            sumisno(:,:,k) = sumisno(:,:,k) * ( datmini(k) + 1.0d0 )
-     &                          * rsmow(k)
-
-          ENDDO
-        ENDIF
-!dmr ---
-#endif
 
 c~ #else
 c~             clevap(i,j)  = 0.
@@ -1164,9 +1119,6 @@ c~ #endif
       integer i,j
       real*8  dum(nlat,nlon,12)
 
-#if ( WISO == 1 && ISOOCN >= 1 )
-      integer k
-#endif
 
       do i=1,nlat
         do j=1,nlon
@@ -1189,21 +1141,6 @@ c~ #endif
         enddo
       enddo
 
-#if ( WISO == 1 && ISOOCN >= 1 )
-c~       write(newunit_id) sumohfx,sumoswr,sumihfx,sumiswr,sumofwf(:,:,ieau),
-c~      &sumisno(:,:,ieau),
-c~      &winstua,winstva,sumtx,sumty
-
-      do k=iwater+1,nwisos
-        write(wisocpl_restart_id) coevap(:,:,k)
-      enddo
-      do k=iwater+1,nwisos
-        write(wisocpl_restart_id) sumofwf(:,:,k)
-      enddo
-      do k=iwater+1,nwisos
-        write(wisocpl_restart_id) sumisno(:,:,k)
-      enddo
-#endif
 
       write(newunit_id) sumohfx,sumoswr,sumihfx,sumiswr
      >                 ,sumofwf(:,:,iwater),sumisno(:,:,iwater)
