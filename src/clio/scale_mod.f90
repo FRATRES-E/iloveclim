@@ -81,6 +81,9 @@
       use const_mod   , only: zero
 
       use para0_mod   , only: nsmax, ixjmax, kmax, imax, jmax!, nlpmax
+#if ( WISOOCN == 1 )
+      use para0_mod   , only: io_sal, io_r16, io_r2h       ! dmr&clo wiso:3b:0011
+#endif
       use para_mod    , only: 
       use bloc0_mod   , only: ks1, ks2, dts, scpme, spvr, scal, is1, is2  &
                       , phiss, phivs, rappes, fss, kfs, phifs, scalr, js1, js2, tms, alphgr, ai, rapint
@@ -110,6 +113,9 @@
 !--variables locales :
 
       real, dimension(ixjmax,kmax,2)   :: alphhk
+#if ( WISOOCN == 1 )
+      real, dimension(ixjmax,kmax,2), save :: alphhk_sal  ! dmr&clo wiso:3b:0011 upwind coefficients of S
+#endif
       real, dimension(imax,jmax,kmax)  :: scalat, scaldt, scal_copie
       real, dimension(imax,kmax)       :: difzex
       real, dimension(imax,kmax+1)     :: phiz
@@ -195,6 +201,22 @@
 
 !~       call slopez(nn99)
       call slopez(cslpmx, kslpdw, nn99)      
+
+#if ( WISOOCN == 1 )
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo wiso:3b:0011 (ROADMAP O66, option b) The isotope tracers are advected horizontally with the upwind coefficients
+!         of the salinity, so that R goes through the same (linear, once the coefficients are fixed) operator as S and a
+!         linear R-S relation is kept by the transport. alphgr/algrmn are set for T and S only (run.param), algrmn being
+!         a gradient in the tracer's units. The coefficients are computed here, before the loop over the tracers (OpenMP
+!         over ns), from the salinity at the start of the step: the same values as computed in the loop for ns = io_sal,
+!         which still computes its own (T and S unchanged, D4). Downsloping (slopes) is applied per tracer as before.
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+      if (alphgr(io_sal).lt.-1.0) then
+        call alph2dc(alphhk_sal(1,1,1),alphhk_sal(1,1,2),io_sal)
+      else
+        call alphdec(alphhk_sal(1,1,1),alphhk_sal(1,1,2),io_sal)
+      endif
+#endif
 
 !--Debut de la boucle externe sur tous les scalaires, indices "ns" :
 !- N.B : Parallelisable SAUF si txiads ou txidfs different de 1.
@@ -355,11 +377,19 @@
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
 
+#if ( WISOOCN == 1 )
+      if (ns.ge.io_r16 .and. ns.le.io_r2h) then
+        alphhk(:,:,:) = alphhk_sal(:,:,:)               ! dmr&clo wiso:3b:0011 isotopes: the salinity's coefficients
+      else
+#endif
       if (alphgr(ns).lt.-1.0) then
         call alph2dc(alphhk(1,1,1),alphhk(1,1,2),ns)
       else
         call alphdec(alphhk(1,1,1),alphhk(1,1,2),ns)
       endif
+#if ( WISOOCN == 1 )
+      endif
+#endif
 
 !- Dowsloping : Modif par Permutation :
 
