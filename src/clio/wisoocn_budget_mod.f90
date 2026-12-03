@@ -33,7 +33,9 @@
 !!     (the "water" term), as amounts of species minus water:
 !!         SRF  surface flux:      -(phiss(k) - phiss(0)*unsdz(ks2))   (freshwater content minus its volume)
 !!         BOT  bottom outflow:    cczdt * w_b * (R_b - 1)             (CLIO keeps its volume: water leaves at the bottom)
-!!         DER  global correction: -(deriv_k - deriv_1) * dts          (flucor, scpme = spvr: whole column)
+!!         DER  global correction: -(deriv_k - deriv_1) * dts          (flucor, scpme = spvr: whole column; since
+!!                                                                       3b:0015 the freshwater volume at the global
+!!                                                                       mean ratio, wob_rbar)
 !!     with the signs of clio_saltbud_mod (sum of the terms = scaldt applied by scale). All other operators (advection,
 !!     diffusion, convection, vertical solver) conserve; RES = dO' - SRF - BOT - DER shows if they do not.
 !!     wiso:3b:0014, surface fluxes: SRF split (thersf, wisoocn_mod) into FW (fwat: P - E - runoff over the ocean cell),
@@ -42,7 +44,7 @@
 !!     amounts on the ECBilt grid (Fa = -sumofwf * fracto * darea) and on the CLIO grid (Fo = fwat * aire), Rcp = Fa - Fo
 !!     (regridding; volumes with 1000 kg m-3, while CLIO divides fwat by rho0: FW = Fo * 1000/rho0 per day).
 !!     With CLIO's fixed volume the inventory changes by the isotope amount of the freshwater minus the same water at
-!!     the surface ratio: dO' = SRF + BOT + DER, where BOT + DER removes that water at the surface ratio.
+!!     the global mean ratio (3b:0015; the local surface ratio before): dO' = SRF + BOT + DER.
 !!     Units: permil times mm of water, global means over the Earth's surface (4 pi rterre^2, as clio_saltbud and
 !!     cpl_wbudget), so that the terms can be added to the atmospheric and land isotope budgets.
 !!
@@ -51,6 +53,8 @@
 !!       - wob_scale(ns, cczdt): called by scale inside the loop over the tracers, for the isotope tracers only, after
 !!         the boundary terms are built and before scal is updated (OpenMP over ns: one column of the accumulators per
 !!         tracer, no sharing).
+!!       - wob_rbar(ns): global volume mean ratio of tracer ns at the end of the last step (start of the current one),
+!!         from the inventory; used by flucor for the global correction (wiso:3b:0015, O68).
 !!       - wob_coupler(): called by ec_co2oc once per coupling, after wo_fwat is set (3b:0014).
 !!       - wob_end_step(): called by clio after etat (end of the scalar part of the step); writes every 30 steps
 !!         outputdata/globals/wisoocn_budget_<s>.txt (s = r16, r17, r18, r2h).
@@ -72,7 +76,7 @@
 
         private
 
-        public :: wob_start, wob_scale, wob_end_step, wob_coupler
+        public :: wob_start, wob_scale, wob_end_step, wob_coupler, wob_rbar
 
         integer(ip), parameter :: NTRC = 4, NSTEP_OUT = 30
         integer(ip), parameter :: T_SRF = 1, T_BOT = 2, T_DER = 3, NT = 3
@@ -82,6 +86,7 @@
         real(dblp),  save :: t(NT, NTRC)   = 0.0_dblp        !< terms accumulated over the month (1e12 m3)
         real(dblp),  save :: sp(NS, NTRC)  = 0.0_dblp        !< surface split and coupler amounts (1e12 m3)
         real(dblp),  save :: o_last(NTRC)  = 0.0_dblp        !< O' at the end of the last step
+        real(dblp),  save :: vol_ocean     = 0.0_dblp        !< ocean volume of the inventory (1e12 m3)
         real(dblp),  save :: o_month(NTRC) = 0.0_dblp        !< O' at the start of the month
         logical,     save :: started = .false.
         integer(ip), save :: nstep = 0
@@ -192,6 +197,22 @@
 ! dmr&clo   End of the scalar part of the step: inventory, monthly output
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
+        function wob_rbar(ns) result(rbar)
+
+          integer(ip), intent(in) :: ns
+          real(dblp)              :: rbar
+
+          integer(ip) :: n
+
+          n = ns - io_r16 + 1
+          if (.not. started .or. n < 1 .or. n > NTRC .or. vol_ocean <= 0.0_dblp) then
+            write(*,*) "wob_rbar: no inventory for tracer ", ns, " (wob_start not called?)"
+            stop 1
+          endif
+          rbar = 1.0_dblp + o_last(n)/vol_ocean
+
+        end function wob_rbar
+
         subroutine wob_start()
 
           call inventory(o_month)
@@ -266,10 +287,12 @@
           real(dblp)  :: v
 
           o = 0.0_dblp
+          vol_ocean = 0.0_dblp
           do k = 1, kmax
             do j = js1, js2
               do i = is1(j), is2(j)
                 v = aire(i,j)*dz(k)*tms(i,j,k)
+                vol_ocean = vol_ocean + v
                 do n = 1, NTRC
                   o(n) = o(n) + (scal(i,j,k,io_r16+n-1) - 1.0_dblp)*v
                 enddo

@@ -23,6 +23,10 @@
       use bloc_mod,  only: deriv, cmxy, unsvol
 
       use global_constants_mod, only: dblp=>dp, ip
+#if ( WISOOCN == 1 )
+      use para0_mod, only: io_r16, io_r2h                      ! dmr&clo wiso:3b:0015
+      use wisoocn_budget_mod, only: wob_rbar
+#endif
 
 !! END_OF_USE_SECTION
 
@@ -43,6 +47,9 @@ c~ #include "type.com"
       integer(ip):: k1000, j50S, k2000
 
       integer(ip):: i,j,ns,kfd
+#if ( WISOOCN == 1 )
+      real(dblp) :: zrbar                                      ! dmr&clo wiso:3b:0015
+#endif
 !-dmr
 
 
@@ -113,12 +120,32 @@ c~ #include "type.com"
       kvol = 0.0d0
 !-dmr
       if (scpme(ns).eq.spvr) then
+#if ( WISOOCN == 1 )
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo wiso:3b:0015 (ROADMAP O68) isotope tracers: the freshwater volume that CLIO removes to keep its volume is taken
+!         at the global mean ratio (wob_rbar, start of the step) instead of the local surface ratio, so that the
+!         inventory changes by the isotope amount of the freshwater minus the mean ratio times its volume (conservative
+!         virtual isotope flux); the local dilution by the volume flux is unchanged. R16 = 1 is kept exactly.
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+       if (ns.ge.io_r16 .and. ns.le.io_r2h) then
+         zrbar = wob_rbar(ns)
+         do j=js1,js2
+           do i=is1(j),is2(j)
+             deriv(ns) = deriv(ns) + cmxy(i,j,0) *
+     &            ( phifs(i,j,ns) - w(i,j,ks2+1)*zrbar )
+           enddo
+         enddo
+       else
+#endif
        do j=js1,js2
          do i=is1(j),is2(j)
            deriv(ns) = deriv(ns) + cmxy(i,j,0) *
      &          ( phifs(i,j,ns) - w(i,j,ks2+1)*scal(i,j,ks2,ns) )
          enddo 
        enddo 
+#if ( WISOOCN == 1 )
+       endif
+#endif
       else
        do j=js1,js2
          do i=is1(j),is2(j)

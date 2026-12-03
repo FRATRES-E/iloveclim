@@ -32,9 +32,9 @@
 !!     of the atmosphere), H2-17O, H2-18O and HDO, as R/R_SMOW (rsmow = 1, as in the atmosphere): scal(:,:,:,io_r16 ..
 !!     io_r2h), indices by name from para0_mod (never by position, D73). CLIO keeps its volume: the freshwater enters as
 !!     a volume flux and leaves at the column bottoms, and the global correction deriv (flucor, scpme = spvr) removes the
-!!     content of the freshwater at the local surface ratio, so the ocean gains, per species, the isotope amount of the
-!!     freshwater minus the same water at the surface ratio (a virtual isotope flux); with freshwater at the local ratio
-!!     (3b:0010) a uniform field stays uniform and the inventory is kept (3b:0013 runs).
+!!     freshwater volume at the global mean ratio (3b:0015; the local surface ratio before), so the ocean gains, per
+!!     species, the isotope amount of the freshwater minus the mean ratio times its volume (a conservative virtual
+!!     isotope flux); a uniform field stays uniform.
 !!     Surface fluxes (wiso:3b:0014): the isotope amounts of the freshwater follow the water term by term (thersf):
 !!     fwat and the snow captured on sea ice with their own species amounts from the coupler (wo_fwat, wo_hnplbq,
 !!     regridded as the water); the snow returned by sea ice (dmnbq) at the local surface ratio (Q3a: no isotope store
