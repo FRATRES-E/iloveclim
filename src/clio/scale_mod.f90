@@ -83,6 +83,7 @@
       use para0_mod   , only: nsmax, ixjmax, kmax, imax, jmax!, nlpmax
 #if ( WISOOCN == 1 )
       use para0_mod   , only: io_sal, io_r16, io_r2h       ! dmr&clo wiso:3b:0011
+      use wisoocn_budget_mod, only: wob_scale              ! dmr&clo wiso:3b:0013
 #endif
       use para_mod    , only: 
       use bloc0_mod   , only: ks1, ks2, dts, scpme, spvr, scal, is1, is2  &
@@ -289,6 +290,9 @@
       enddo ! on j
 
       if (ns == 2) call sb_scale_bc(cczdt, k1000, k2000, j50S)   ! dmr&clo wiso:3b:0002
+#if ( WISOOCN == 1 )
+      if (ns.ge.io_r16 .and. ns.le.io_r2h) call wob_scale(ns, cczdt)   ! dmr&clo wiso:3b:0013 ocean isotope budget
+#endif
 
       scal_copie(:,:,:) = scalat(:,:,:)
 

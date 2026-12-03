@@ -371,6 +371,7 @@ c~       dimension irn(imax,8), jrn(jmax,8)
 #endif
 #if ( WISOOCN == 1 )
       use wisoocn_mod, only: wisoocn_check     ! dmr&clo wiso:3b:0010
+      use wisoocn_budget_mod, only: wob_end_step   ! dmr&clo wiso:3b:0013
 #endif
 
 #if ( BRINES >= 1 )
@@ -478,6 +479,9 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
         call etat(mixage, nn99)
         call sb_mark(6)                    ! dmr&clo wiso:3b:0002
         call sb_end_step()                 ! dmr&clo wiso:3b:0002
+#if ( WISOOCN == 1 )
+        call wob_end_step()                ! dmr&clo wiso:3b:0013 ocean isotope budget (monthly)
+#endif
         do 250 nuclin=1,nclin
           call uve
           call barot

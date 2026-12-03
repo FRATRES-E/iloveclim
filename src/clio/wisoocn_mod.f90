@@ -39,7 +39,8 @@
 !!       - wisoocn_init: called once by init_clio after the CLIO restart and redforc. Checks the tracer layout and the
 !!         scope (no 3D or wall restoring, no interior restoring, no forcing files for the tracers, kforc), sets the
 !!         surface settings of the tracers, then reads the ocean isotope restart (ocn_restart_read = .true.) or makes a
-!!         cold start (ocn_init_mode = 'uniform' or 'file'); writes the first line of the check file.
+!!         cold start (ocn_init_mode = 'uniform' or 'file'); writes the first line of the check file and starts the
+!!         budget (wisoocn_budget_mod, wiso:3b:0013).
 !!       - wisoocn_restart_write(fname): called by emic_write_state with the other restarts
 !!         (restartdata/resYYYYYY/wisoocn_restartYYYYYY.nc). The CLIO restart res*.om keeps T and S only (defcst).
 !!       - wisoocn_check(iyear): yearly line in outputdata/globals/wisoocn_check.txt, for each tracer the volume mean,
@@ -89,6 +90,7 @@
           use reper_mod,   only: rapp1, rapp0
           use iso_nml_mod, only: ocean_iso_mode, ocn_init_mode, ocn_init_file, ocn_restart_read, ocn_restart_file,     &
                                  r_ocn_init
+          use wisoocn_budget_mod, only: wob_start
 
           integer(ip) :: n, ns
           logical     :: ok
@@ -140,6 +142,8 @@
                      trim(ocean_iso_mode)
 
           call check_write(1 + int(tpstot/(360.0_dblp*86400.0_dblp)), 'start', .true.)
+          call wob_start()                                   ! wiso:3b:0013 inventory at the start of the run
+
 
         end subroutine wisoocn_init
 
