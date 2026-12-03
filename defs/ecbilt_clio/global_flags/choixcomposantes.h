@@ -124,8 +124,9 @@
 ! New iso switches should be 0/1
 #define WISOOCN 0
 ! dmr&clo wiso:3b:0010 WISOOCN = 1: water isotope tracers in the CLIO ocean (R16, R17, R18, RD; ROADMAP D73), settings in
-!         group wisoocn_nml of wisoatm.nml. Needs WISO = 1; not with OCYCC, ICEBERG = 2 or CONSEAU (stops at compile
-!         time), nor with BATHY (change_grid fills new ocean cells for T and S only). ISOOCN (legacy) removed in 3b:0012.
+!         group wisoocn_nml of wisoatm.nml. Needs WISO = 1; not with OCYCC, ICEBERG, CONSEAU, ISM or F_PALAEO_FWF
+!         (freshwater of no defined composition; stops at compile time), nor with BATHY (change_grid fills new ocean
+!         cells for T and S only). ISOOCN (legacy) removed in 3b:0012.
 
 !0 do not link ice-sheet isotopic content to icebergs
 !1 do link ice-sheet isotopic content to icebergs

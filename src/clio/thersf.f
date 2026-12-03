@@ -45,7 +45,8 @@
 
       use para0_mod,   only: nsmax, imax, jmax, kmax
 #if ( WISOOCN == 1 )
-      use para0_mod,   only: io_r16, io_r2h      ! dmr&clo wiso:3b:0010
+      use para0_mod,   only: io_wiso0, ns_wiso   ! dmr&clo wiso:3b:0010, 0014
+      use wisoocn_surf_mod, only: wo_fwat, wo_hnplbq, wo_sfw, wo_ssn, wo_slc
 #endif
       use para_mod,    only: nkb0
       use bloc0_mod,   only: phiss, phivs, scs, frapsav, scal, is1, is2, tms
@@ -133,6 +134,10 @@
       real(kind=dblp), dimension(imax,jmax) :: fdtcn, zhgbqp, ain, zinda, ifvt
      >               , qdtcn, qlbsbq
       real :: DUM, pme
+#if ( WISOOCN == 1 )
+      real :: wo_rs, wo_rsn, wo_a, wo_b, wo_c       ! dmr&clo wiso:3b:0014
+      integer :: nwo
+#endif
       common/lowat/ zfwat
 !     dimension rrro(imax,jmax),dd1o(imax,jmax),dd2o(imax,jmax)
 !dmr @-@ iceb0
@@ -859,10 +864,28 @@
      &           +phiss(i,j,2)
 
 #if ( WISOOCN == 1 )
-! dmr&clo wiso:3b:0010 isotope tracers (ratios): the freshwater enters at the local surface ratio (scpme = spvr, set in
-!         wisoocn_init), as the temperature does: no isotope flux yet, the ratios are only transported (D73)
-            do ns = io_r16, io_r2h
-              phiss(i,j,ns) = watsur*scs(i,j,ns)
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo wiso:3b:0014 isotope tracers (ratios): the species amount of the freshwater follows DUM term by term:
+!         fwat with its own amount (coupler, wo_fwat), the snow captured on sea ice at the ratio of the snowfall
+!         (wo_hnplbq/hnplbq, same transformation as zhnpbq), the snow returned by the ice (dmnbq), fevabq and frapsav at
+!         the local surface ratio scs (Q3a; scpme = spvr). phiss = -DUM_k * unsdz as the water's -DUM * unsdz; written
+!         as DUM + (species minus water)/rho0 to keep the small terms exact. wo_sfw, wo_ssn, wo_slc for the budget.
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+            do nwo = 1, ns_wiso
+              ns = io_wiso0 + nwo
+              wo_rs  = scs(i,j,ns)
+              if (hnplbq(i,j) > 0.0) then
+                wo_rsn = wo_hnplbq(i,j,nwo)/hnplbq(i,j)
+              else
+                wo_rsn = wo_rs
+              endif
+              wo_a = raptime*wo_fwat(i,j,nwo) - zfwat(i,j)
+              wo_b = -(wo_rsn - 1.0)*zhnpbq(i,j)*(1.-ain(i,j))*rhon
+              wo_c = (wo_rs - 1.0)*(-fevabq(i,j)*albq(i,j)*ddtb - dmnbq(i,j) + frapsav(i,j)*dzsdts*rho0*ddtb)
+              phiss(i,j,ns) = -(DUM + (wo_a + wo_b + wo_c)/rho0)*unsdz(ks2)
+              wo_sfw(i,j,nwo) = wo_a
+              wo_ssn(i,j,nwo) = wo_b
+              wo_slc(i,j,nwo) = wo_c
             enddo
 #endif
 

@@ -36,6 +36,13 @@
 !!         DER  global correction: -(deriv_k - deriv_1) * dts          (flucor, scpme = spvr: whole column)
 !!     with the signs of clio_saltbud_mod (sum of the terms = scaldt applied by scale). All other operators (advection,
 !!     diffusion, convection, vertical solver) conserve; RES = dO' - SRF - BOT - DER shows if they do not.
+!!     wiso:3b:0014, surface fluxes: SRF split (thersf, wisoocn_mod) into FW (fwat: P - E - runoff over the ocean cell),
+!!     SN (snow captured on sea ice, at the snowfall ratio) and LC (water at the local surface ratio: snow returned by
+!!     the ice, fevabq, frapsav), SRF - FW - SN - LC as a check; and, at the coupler (wob_coupler, ec_co2oc), the fwat
+!!     amounts on the ECBilt grid (Fa = -sumofwf * fracto * darea) and on the CLIO grid (Fo = fwat * aire), Rcp = Fa - Fo
+!!     (regridding; volumes with 1000 kg m-3, while CLIO divides fwat by rho0: FW = Fo * 1000/rho0 per day).
+!!     With CLIO's fixed volume the inventory changes by the isotope amount of the freshwater minus the same water at
+!!     the surface ratio: dO' = SRF + BOT + DER, where BOT + DER removes that water at the surface ratio.
 !!     Units: permil times mm of water, global means over the Earth's surface (4 pi rterre^2, as clio_saltbud and
 !!     cpl_wbudget), so that the terms can be added to the atmospheric and land isotope budgets.
 !!
@@ -44,6 +51,7 @@
 !!       - wob_scale(ns, cczdt): called by scale inside the loop over the tracers, for the isotope tracers only, after
 !!         the boundary terms are built and before scal is updated (OpenMP over ns: one column of the accumulators per
 !!         tracer, no sharing).
+!!       - wob_coupler(): called by ec_co2oc once per coupling, after wo_fwat is set (3b:0014).
 !!       - wob_end_step(): called by clio after etat (end of the scalar part of the step); writes every 30 steps
 !!         outputdata/globals/wisoocn_budget_<s>.txt (s = r16, r17, r18, r2h).
 !!     Always on with WISOOCN = 1 (one line per month and species).
@@ -64,13 +72,15 @@
 
         private
 
-        public :: wob_start, wob_scale, wob_end_step
+        public :: wob_start, wob_scale, wob_end_step, wob_coupler
 
         integer(ip), parameter :: NTRC = 4, NSTEP_OUT = 30
         integer(ip), parameter :: T_SRF = 1, T_BOT = 2, T_DER = 3, NT = 3
+        integer(ip), parameter :: S_FW = 1, S_SN = 2, S_LC = 3, S_FA = 4, S_FO = 5, NS = 5
         character(len=3), parameter :: TNAME(NTRC) = ['r16', 'r17', 'r18', 'r2h']
 
         real(dblp),  save :: t(NT, NTRC)   = 0.0_dblp        !< terms accumulated over the month (1e12 m3)
+        real(dblp),  save :: sp(NS, NTRC)  = 0.0_dblp        !< surface split and coupler amounts (1e12 m3)
         real(dblp),  save :: o_last(NTRC)  = 0.0_dblp        !< O' at the end of the last step
         real(dblp),  save :: o_month(NTRC) = 0.0_dblp        !< O' at the start of the month
         logical,     save :: started = .false.
@@ -88,12 +98,14 @@
 
           use bloc0_mod, only: tms, is1, is2, js1, js2, ks2, scal, dz, dts, phiss, phifs, kfs, unsdz, w
           use bloc_mod,  only: aire, deriv, cmxy, unsvol
+          use const_mod, only: rho0
+          use wisoocn_surf_mod, only: wo_sfw, wo_ssn, wo_slc
 
           integer(ip), intent(in) :: ns
           real(dblp),  intent(in) :: cczdt(kmax)
 
           integer(ip) :: i, j, k, kfd, n
-          real(dblp)  :: v, wb, d1, dprime, srf, bot, der
+          real(dblp)  :: v, wb, d1, dprime, srf, bot, der, a
 
           n = ns - io_r16 + 1
           if (n < 1 .or. n > NTRC) return
@@ -123,11 +135,58 @@
             enddo
           enddo
 
+          do j = js1, js2
+            do i = is1(j), is2(j)
+              a = aire(i,j)*tms(i,j,ks2)/rho0
+              sp(S_FW, n) = sp(S_FW, n) + wo_sfw(i,j,n)*a
+              sp(S_SN, n) = sp(S_SN, n) + wo_ssn(i,j,n)*a
+              sp(S_LC, n) = sp(S_LC, n) + wo_slc(i,j,n)*a
+            enddo
+          enddo
+
           t(T_SRF, n) = t(T_SRF, n) + srf
           t(T_BOT, n) = t(T_BOT, n) + bot
           t(T_DER, n) = t(T_DER, n) + der
 
         end subroutine wob_scale
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   Coupler (ec_co2oc): fwat amounts, species minus water, on both grids (wiso:3b:0014)
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine wob_coupler()
+
+          use comatm,      only: nlat, nlon, darea, iwater, iwat16, iwat2h
+          use comemic_mod, only: fracto
+          use comcoup_mod, only: sumofwf
+          use para0_mod,   only: io_of_wiso, io_wiso0
+          use bloc0_mod,   only: tms, is1, is2, js1, js2, ks2
+          use bloc_mod,    only: aire
+          use ice_mod,     only: fwat
+          use wisoocn_surf_mod, only: wo_fwat
+
+          integer(ip) :: i, j, k, n
+          real(dblp)  :: fa, fo
+
+          do k = iwat16, iwat2h
+            n  = io_of_wiso(k) - io_wiso0
+            fa = 0.0_dblp
+            do j = 1, nlon
+              do i = 1, nlat
+                fa = fa - (sumofwf(i,j,k) - sumofwf(i,j,iwater))*fracto(i,j)*darea(i)
+              enddo
+            enddo
+            fo = 0.0_dblp
+            do j = js1, js2
+              do i = is1(j), is2(j)
+                fo = fo + (wo_fwat(i,j,n) - fwat(i,j))*aire(i,j)*tms(i,j,ks2)
+              enddo
+            enddo
+            sp(S_FA, n) = sp(S_FA, n) + fa*86400.0_dblp*1.0e-12_dblp      ! m3 per day -> 1e12 m3
+            sp(S_FO, n) = sp(S_FO, n) + fo*1.0e-3_dblp                    ! kg (1e12) per day -> 1e12 m3
+          enddo
+
+        end subroutine wob_coupler
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   End of the scalar part of the step: inventory, monthly output
@@ -138,6 +197,7 @@
           call inventory(o_month)
           o_last  = o_month
           t       = 0.0_dblp
+          sp      = 0.0_dblp
           nstep   = 0
           started = .true.
 
@@ -171,17 +231,26 @@
                                      ' minus water, permil * mm (global means over the Earth), per 30 CLIO steps'
               write(units(n), '(a)') '# O = sum (R - 1) V; dO over the month; SRF surface flux, BOT bottom outflow,'//   &
                                      ' DER global correction (deriv) of scale; RES = dO - SRF - BOT - DER'
+              write(units(n), '(a)') '# SRF = FW (fwat) + SN (snow captured on sea ice) + LC (water at the local'//      &
+                                     ' ratio), chk = SRF - FW - SN - LC; fwat at the coupler: Fa (ECBilt grid),'//      &
+                                     ' Fo (CLIO grid), Rcp = Fa - Fo (volumes at 1000 kg/m3)'
               write(units(n), '(a)') '#  year month   O                      dO                     SRF'//             &
-                                     '                    BOT                    DER                    RES'
+                                     '                    BOT                    DER                    RES'//         &
+                                     '                    FW                     SN                     LC'//          &
+                                     '                     chk                    Fa                     Fo'//          &
+                                     '                     Rcp'
             endif
             d   = (o(n) - o_month(n))*f
             res = d - sum(t(:,n))*f
-            write(units(n), '(i7,i5,6es23.14)') iy, im, o(n)*f, d, t(T_SRF,n)*f, t(T_BOT,n)*f, t(T_DER,n)*f, res
+            write(units(n), '(i7,i5,13es23.14)') iy, im, o(n)*f, d, t(T_SRF,n)*f, t(T_BOT,n)*f, t(T_DER,n)*f, res,     &
+                                                 sp(S_FW:S_LC,n)*f, (t(T_SRF,n) - sum(sp(S_FW:S_LC,n)))*f,               &
+                                                 sp(S_FA:S_FO,n)*f, (sp(S_FA,n) - sp(S_FO,n))*f
             flush(units(n))
           enddo
           opened  = .true.
           o_month = o
           t       = 0.0_dblp
+          sp      = 0.0_dblp
           nstep   = 0
 
         end subroutine wob_end_step

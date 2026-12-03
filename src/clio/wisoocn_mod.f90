@@ -28,11 +28,17 @@
 !
 !      DESCRIPTION:
 !
-!>     The ocean carries four tracers, the ratios to VSMOW of H2-16O (check tracer, 1 by construction), H2-17O, H2-18O
-!!     and HDO, as R/R_SMOW (rsmow = 1, as in the atmosphere): scal(:,:,:,io_r16 .. io_r2h), indices by name from
-!!     para0_mod (never by position, D73). In this step the tracers are only transported: the freshwater enters at the
-!!     local surface ratio (scpme = spvr, as the temperature; thersf) and there is no isotope flux, so that a uniform
-!!     field stays uniform and the volume integral of each ratio is kept by CLIO's global correction (deriv, flucor).
+!>     The ocean carries four tracers, the ratios to VSMOW of H2-16O (check tracer, 1 up to the iwat16/water mismatch
+!!     of the atmosphere), H2-17O, H2-18O and HDO, as R/R_SMOW (rsmow = 1, as in the atmosphere): scal(:,:,:,io_r16 ..
+!!     io_r2h), indices by name from para0_mod (never by position, D73). CLIO keeps its volume: the freshwater enters as
+!!     a volume flux and leaves at the column bottoms, and the global correction deriv (flucor, scpme = spvr) removes the
+!!     content of the freshwater at the local surface ratio, so the ocean gains, per species, the isotope amount of the
+!!     freshwater minus the same water at the surface ratio (a virtual isotope flux); with freshwater at the local ratio
+!!     (3b:0010) a uniform field stays uniform and the inventory is kept (3b:0013 runs).
+!!     Surface fluxes (wiso:3b:0014): the isotope amounts of the freshwater follow the water term by term (thersf):
+!!     fwat and the snow captured on sea ice with their own species amounts from the coupler (wo_fwat, wo_hnplbq,
+!!     regridded as the water); the snow returned by sea ice (dmnbq) at the local surface ratio (Q3a: no isotope store
+!!     in the snow on sea ice).
 !!     T, S and the climate do not depend on these tracers (D4).
 !!
 !!     Contract
@@ -85,7 +91,7 @@
         subroutine wisoocn_init
 
           use comatm,      only: nwisos, iwater, iwat16, iwat17, iwat18, iwat2h
-          use bloc0_mod,   only: scal, scpme, scssv, spvr, rappel, tpstot
+          use bloc0_mod,   only: scal, scpme, scssv, spvr, rappel, tpstot, ihyster
           use bloc_mod,    only: kforc, nitrap
           use reper_mod,   only: rapp1, rapp0
           use iso_nml_mod, only: ocean_iso_mode, ocn_init_mode, ocn_init_file, ocn_restart_read, ocn_restart_file,     &
@@ -120,7 +126,14 @@
             stop 1
           endif
 
-          ! the freshwater carries the local surface ratio (thersf); no reference value, no restoring
+          if (ihyster /= 0) then
+            write(*,*) "wisoocn_init: WISOOCN = 1 with hosing (ihyster = ", ihyster, ") is not available: the hosing",&
+                       " water has no isotope composition (3b:0014)"
+            stop 1
+          endif
+
+          ! no reference value, no restoring; scpme = spvr: scs = local surface ratio, used by thersf for the water that
+          ! enters at the local ratio (snow melt from sea ice, Q3a) and by deriv (flucor)
           do ns = io_r16, io_r2h
             scpme(ns) = spvr
             scssv(ns) = 0.0_dblp

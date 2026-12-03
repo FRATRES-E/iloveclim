@@ -100,6 +100,12 @@
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
       use para0_mod,   only: imax, jmax
+#if ( WISOOCN == 1 )
+      use para0_mod,   only: io_of_wiso, io_wiso0                                     ! dmr&clo wiso:3b:0014
+      use comatm,      only: iwater, iwat16, iwat2h
+      use wisoocn_surf_mod, only: wo_fwat, wo_hnplbq
+      use wisoocn_budget_mod, only: wob_coupler
+#endif
       use para_mod,    only:
       use bloc0_mod,   only: ks2, ihyster, tms, xfreshsv, temp_vent, temp_press
       use bloc_mod,    only: xang1, xang2
@@ -136,6 +142,10 @@
 
 
        REAL(kind=dblp), DIMENSION(imax,jmax) :: zfld ! dmr generic placeholder variable
+#if ( WISOOCN == 1 )
+       REAL(kind=dblp), DIMENSION(imax,jmax) :: zfldw              ! dmr&clo wiso:3b:0014
+       INTEGER                               :: nwi                ! dmr&clo wiso:3b:0014
+#endif
 
 #if ( ICEBERG > 0 )
        REAL(kind=dblp) :: w10u_old
@@ -304,6 +314,25 @@
           hnplbq(ix,jy) = max (zero,zfld(ix,jy)*86400.*1000.)
         enddo
       enddo
+
+#if ( WISOOCN == 1 )
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo wiso:3b:0014 isotope amounts of the freshwater (fwat) and of the snow on sea ice (hnplbq), regridded as the
+!         water; the snow of a species is cleared where the water's snow is (clip at zero above), so that the ratio holds
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+      call at2oc(sumisno(:,:,iwater),zfldw)
+      do nwi = iwat16, iwat2h
+        call at2oc(sumofwf(:,:,nwi),zfld)
+        wo_fwat(:,:,io_of_wiso(nwi)-io_wiso0) = -zfld(:,:)*86400.*1000.
+        call at2oc(sumisno(:,:,nwi),zfld)
+        where (zfldw(:,:) > zero)
+          wo_hnplbq(:,:,io_of_wiso(nwi)-io_wiso0) = zfld(:,:)*86400.*1000.
+        elsewhere
+          wo_hnplbq(:,:,io_of_wiso(nwi)-io_wiso0) = zero
+        endwhere
+      enddo
+      call wob_coupler()                    ! budget: freshwater amounts on both grids (regridding residual)
+#endif
 ! *** short wave radiation over sea-ice
       call at2oc(sumiswr,zfld)
       do ix = 1, imax

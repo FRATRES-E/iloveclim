@@ -116,8 +116,8 @@
 #if ( WISOOCN == 1 && WISO != 1 )
 #error "WISOOCN = 1 requires WISO = 1"
 #endif
-#if ( WISOOCN == 1 && ( OCYCC != 0 || ICEBERG == 2 || CONSEAU != 0 || BATHY != 0 ) )
-#error "WISOOCN = 1 is not available with OCYCC, ICEBERG = 2, CONSEAU or BATHY (ROADMAP D73)"
+#if ( WISOOCN == 1 && ( OCYCC != 0 || ICEBERG != 0 || CONSEAU != 0 || BATHY != 0 || ISM != 0 || F_PALAEO_FWF != 0 ) )
+#error "WISOOCN = 1 is not available with OCYCC, ICEBERG, CONSEAU, BATHY, ISM or F_PALAEO_FWF (ROADMAP D73, 3b:0014)"
 #endif
 #if ( WISO == 1 && ( DOWNSTS != 0 || DOWNSCALING != 0 ) )
 #error "WISO = 1 is not available with downscaling (DOWNSTS, DOWNSCALING), ROADMAP step 2"
