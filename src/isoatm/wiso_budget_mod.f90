@@ -417,7 +417,7 @@
             eps = 0.0_dblp
             if (x_end(s+1) > 0.0_dblp .and. x_end(1) > 0.0_dblp) eps = m(T_R, s+1)/(x_end(s+1)*WB_MM)                &
                                                                      - m(T_R, 1)/(x_end(1)*WB_MM)
-            write(ubud(s), '(i6,i4,i6,13es13.4)') cur_year, cur_month, nstep, x_end(s+1)*WB_MM, m(T_DX, s+1),        &
+            write(ubud(s), '(i6,i4,i6,13es23.14)') cur_year, cur_month, nstep, x_end(s+1)*WB_MM, m(T_DX, s+1),        &
                   m(T_E, s+1), m(T_PLS, s+1), m(T_PCV, s+1), m(T_RTR, s+1), m(T_RMO, s+1), m(T_RCV, s+1),             &
                   m(T_ROT, s+1), m(T_R, s+1), eps, x_end(1)*WB_MM, m(T_R, 1)
             flush(ubud(s))
@@ -447,7 +447,7 @@
               write(ubud(t), '(a,a,a,i0)') '# ECBilt isotopologue budget (wiso_budget_mod), species ', SNAME(t),      &
                    ', global means in mm (rsmow = 1), irunlabel = ', irunlabel
               write(ubud(t), '(a)') '# R = dX - (E - Pls - Pcv) = Rtr + Rmo + Rcv + Rot; eps = R/X - Rw/W '//         &
-                   '(relative non-conservation beyond the water)'
+                   '(relative non-conservation beyond the water); full precision (es23.14) since wiso:3b:0016'
               write(ubud(t), '(a)') '# year month nstep    X_end        dX           E            Pls          Pcv'//  &
                    '          Rtr          Rmo          Rcv          Rot          R            eps          W_end'//   &
                    '        Rw'

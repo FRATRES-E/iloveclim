@@ -35,8 +35,8 @@
   ocean_ratio_mode = 'file'                 ! 'file' (d18O map below) or 'fixed' (d18o_ocean everywhere)
   ocean_d18o_file  = 'inputdata/isoatm/calculated_d18O_v1_1-T21.nc'
   d18o_ocean       =   0.0                  ! 'fixed' only
-  dexc_ocean       =   0.0                  ! both modes
-  o17exc_ocean     =   0.0                  ! both modes
+  dexc_ocean       =   0.0                  ! both modes (with ocean_iso_mode = 'coupled' only as fallback)
+  o17exc_ocean     =   0.0                  ! both modes (idem)
 
   restart_read     = .false.                ! netCDF isotope restart, written as restartdata/resYYYYYY/wisoatm_restartYYYYYY.nc
   restart_file     = 'startdata/wisoatm_restart.nc'
@@ -73,7 +73,8 @@
 ! Ocean isotopes (WISOOCN = 1 only, ROADMAP 3b; ignored otherwise). Tracers: ratios to VSMOW of 16O, 17O, 18O, D.
 &wisoocn_nml
   ocean_iso_mode   = 'map'                  ! 'map': ocean tracers carried, atmosphere from ocean_ratio_mode above;
-                                            ! 'coupled' (atmosphere sees the ocean tracers): not available yet
+                                            ! 'coupled': atmosphere evaporates from the CLIO surface ratios (all
+                                            ! species; ocean_ratio_mode, dexc_ocean, o17exc_ocean only as fallback)
   ocn_init_mode    = 'uniform'              ! cold start (no ocean isotope restart): 'uniform' (values below) or
                                             ! 'file' (netCDF on the CLIO grid, d18o, dexc, o17exc; values below where missing)
   d18o_ocn_init    =   0.0                  ! permil (e.g. about +1 for the LGM mean ocean)

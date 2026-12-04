@@ -213,7 +213,9 @@
 #if ( WISOOCN == 1 )
 ! dmr&clo   wiso:3b:0010 Ocean isotopes (WISOOCN = 1, D73): group wisoocn_nml of the same file, read after wisoatm_nml.
 !           ocean_iso_mode: 'map' (the ocean tracers are carried, the atmosphere evaporates from ocean_ratio_mode above)
-!           or 'coupled' (the atmosphere sees the ocean tracers; not available yet). Cold start of the tracers when
+!           or 'coupled' (the atmosphere evaporates from CLIO's surface ratios, all species, set each coupling in
+!           ec_oc2co_gather, wiso:3b:0016; the ocean_ratio_mode values, with dexc_ocean and o17exc_ocean, are then
+!           used only where CLIO gives no ocean weight to an atmospheric cell). Cold start of the tracers when
 !           ocn_restart_read = .false.: 'uniform' (the values below everywhere) or 'file' (netCDF on the CLIO grid,
 !           variables d18o, dexc, o17exc (permil, per meg), (i, j, k) as scal, the values below where absent or missing).
         character(len=str_len) :: ocean_iso_mode   = 'map'
@@ -429,8 +431,6 @@
           select case (trim(ocean_iso_mode))
           case ('map')
           case ('coupled')
-            write(*,*) "iso_nml_read: ocean_iso_mode = 'coupled' is not available yet (ROADMAP 3b)"
-            stop 1
           case default
             write(*,*) "iso_nml_read: unknown ocean_iso_mode = ", trim(ocean_iso_mode), " (map | coupled)"
             stop 1
@@ -516,6 +516,9 @@
           write(unit_chk, '(a,a)')       'lbm_restart_file = ', trim(lbm_restart_file)
 #if ( WISOOCN == 1 )
           write(unit_chk, '(a,a)')       'ocean_iso_mode   = ', trim(ocean_iso_mode)
+          if (trim(ocean_iso_mode) == 'coupled') write(unit_chk, '(a)')                                                 &
+            '   (coupled: ocean evaporation from the CLIO surface ratios; ocean_ratio_mode, dexc_ocean and '//         &
+            'o17exc_ocean only where CLIO gives no ocean weight)'
           write(unit_chk, '(a,a)')       'ocn_init_mode    = ', trim(ocn_init_mode)
           write(unit_chk, '(a,3f12.4)')  'ocn_init  d18o, dexc (permil), o17exc (per meg) = ',                          &
                                          d18o_ocn_init, dexc_ocn_init, o17exc_ocn_init

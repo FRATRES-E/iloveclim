@@ -90,10 +90,21 @@
       use bloc0_mod, only: ks2, scal
       use bloc_mod , only:
       use ice_mod  , only: albq, ts, hgbq, hnbq
+#if ( WISOOCN == 1 )
+      use comatm,        only: nlat, nlon, iwat16, iwat2h            ! dmr&clo wiso:3b:0016
+      use para0_mod,     only: io_of_wiso
+      use iso_nml_mod,   only: ocean_iso_mode
+      use iso_param_mod, only: ratio_oceanatm
+#endif
 
 !! END_OF_USE_SECTION
 
       implicit none
+#if ( WISOOCN == 1 )
+      real*8  zwo(nlat,nlon), zro(nlat,nlon)                         ! dmr&clo wiso:3b:0016
+      real*8, parameter :: wo_weps = 1.0d-6
+      integer nwk
+#endif
 
       integer ix,jy
       real*8 zfld(imax,jmax)
@@ -143,6 +154,24 @@
         enddo
       enddo
       call oc2at(zfld,ocn_bndcon(:,:,BNDCON_HSN))
+
+#if ( WISOOCN == 1 )
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo wiso:3b:0016 'coupled': the surface ocean ratios of the atmosphere (ratio_oceanatm, used by wiso_evap_split for
+!         the open-ocean and sea-ice tiles) from CLIO's top level, every species, regridded as the SST and divided by
+!         the regridded weight sum (ratios of partly covered cells); where CLIO gives no ocean weight the value of
+!         ocean_ratio_mode set at initialisation is kept. Called at the initialisation (after wisoocn_init) and daily.
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+      if (trim(ocean_iso_mode) == 'coupled') then
+        zfld(:,:) = 1.0d0
+        call oc2at(zfld,zwo)
+        do nwk = iwat16, iwat2h
+          zfld(:,:) = scal(:,:,ks2,io_of_wiso(nwk))
+          call oc2at(zfld,zro)
+          where (zwo(:,:) > wo_weps) ratio_oceanatm(:,:,nwk) = zro(:,:)/zwo(:,:)
+        enddo
+      endif
+#endif
 
       return
       end

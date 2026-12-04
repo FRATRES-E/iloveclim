@@ -293,7 +293,7 @@
           do s = 1, NS
             eps = 0.0_dblp
             if (l_end(s+1) > 0.0_dblp .and. l_end(1) > 0.0_dblp) eps = m(T_R, s+1)/l_end(s+1) - m(T_R, 1)/l_end(1)
-            write(ubud(s), '(i6,i4,i6,12es13.4)') cur_year, cur_month, nstep, l_end(s+1), b_end(s+1)*WLB_MM,          &
+            write(ubud(s), '(i6,i4,i6,12es23.14)') cur_year, cur_month, nstep, l_end(s+1), b_end(s+1)*WLB_MM,          &
                   s_end(s+1)*WLB_MM, m(T_DL, s+1), m(T_P, s+1), m(T_E, s+1), m(T_Q, s+1), m(T_R, s+1), eps,           &
                   l_end(1), m(T_R, 1), m(T_P, 1)
             flush(ubud(s))
@@ -317,7 +317,7 @@
               write(ubud(t), '(a,a,a,i0)') '# LBM land isotope budget (wisolbm_budget_mod), species ', SNAME(t),      &
                    ', global means in mm (rsmow = 1), land points, irunlabel = ', irunlabel
               write(ubud(t), '(a)') '# L = B + S (soil water, snow); R = dL - (P - E - Q); eps = R/L - Rw/W '//      &
-                   '(relative non-conservation beyond the water); W, Rw, Pw: the water'
+                   '(relative non-conservation beyond the water); W, Rw, Pw: the water; full precision since 3b:0016'
               write(ubud(t), '(a)') '# year month nstep    L_end        B_end        S_end        dL           P'//    &
                    '            E            Q            R            eps          W_end        Rw           Pw'
               open(newunit=ubnd(t), file='outputdata/globals/wisolbm_bounds_'//SNAME(t)//fini//'.txt',               &

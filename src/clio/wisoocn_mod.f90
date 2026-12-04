@@ -39,6 +39,7 @@
 !!     fwat and the snow captured on sea ice with their own species amounts from the coupler (wo_fwat, wo_hnplbq,
 !!     regridded as the water); the snow returned by sea ice (dmnbq) at the local surface ratio (Q3a: no isotope store
 !!     in the snow on sea ice).
+!!     'coupled' mode (wiso:3b:0016): the atmosphere evaporates from the top-level ratios, regridded in ec_oc2co_gather.
 !!     T, S and the climate do not depend on these tracers (D4).
 !!
 !!     Contract
