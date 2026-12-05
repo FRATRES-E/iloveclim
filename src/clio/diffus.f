@@ -17,6 +17,9 @@
       use bloc_mod
       use dynami_mod
       use clio_saltbud_mod, only: ia_dfinfo
+#if ( WISOOCN == 1 )
+      use wisoocn_snow_mod, only: ws_dif_nfix, ws_dif_nlast   ! dmr&clo wiso:3b:0018
+#endif
 !! END_OF_USE_SECTION
 
 
@@ -126,8 +129,20 @@ c~      &            div0(imax,jmax),div(imax,jmax),fact(imax,jmax)
              fld1(ims2+1,jj) = fld1(ims1,jj)
           enddo
           
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0018 a fixed number of iterations (the snow's) for the snow isotope amounts: same linear operator
+          if (ws_dif_nfix.gt.0) then
+            if (k.ge.ws_dif_nfix) exit kloop
+          else if (amx.lt.2.0e-04) then
+            exit kloop
+          endif
+#else
           if (amx.lt.2.0e-04) exit kloop
+#endif
         enddo kloop
+#if ( WISOOCN == 1 )
+        ws_dif_nlast = min(k,100)
+#endif
 !dmr&clo wiso:3b:0007 iterations and last change (diagnostic only)
         call ia_dfinfo(min(k,100),amx)
 !

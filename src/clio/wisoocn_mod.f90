@@ -98,6 +98,7 @@
           use iso_nml_mod, only: ocean_iso_mode, ocn_init_mode, ocn_init_file, ocn_restart_read, ocn_restart_file,     &
                                  r_ocn_init
           use wisoocn_budget_mod, only: wob_start
+          use wisoocn_snow_mod, only: ws_start
 
           integer(ip) :: n, ns
           logical     :: ok
@@ -157,6 +158,7 @@
 
           call check_write(1 + int(tpstot/(360.0_dblp*86400.0_dblp)), 'start', .true.)
           call wob_start()                                   ! wiso:3b:0013 inventory at the start of the run
+          call ws_start(1 + int(tpstot/(360.0_dblp*86400.0_dblp)))   ! wiso:3b:0018 snow on sea ice (S1)
 
 
         end subroutine wisoocn_init

@@ -29,6 +29,11 @@
      &              , iameth, dfhu, dfhv
       use newunit_clio_mod, only: clio3_out_id      
       use clio_saltbud_mod, only: ia_state, ia_ext, ia_cur, ia_diffus
+#if ( WISOOCN == 1 )
+      use para0_mod, only: ns_wiso                         ! dmr&clo wiso:3b:0018
+      use wisoocn_snow_mod, only: ws_r, ws_mx, ws_my, ws_mxx, ws_myy
+     &                    , ws_mxy, ws_dif_nfix, ws_dif_nlast
+#endif
 
 
       implicit none
@@ -36,6 +41,11 @@
       real(kind=dblp), dimension(imax,jmax) :: ut, vt, sm, s1, amskx, amsky
      &        , difhx, difhy, fld0, fld1, s0g, s0n, s0a, s0c0, s0c1
      &        , s0c2, s0st
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0018 species amounts of the snow (s0w = ratio * s0n)
+      real(kind=dblp), dimension(imax,jmax,ns_wiso) :: s0w
+      integer(kind=ip) :: nw, nsdif
+#endif
      
 !age &         ,s0an(imax,jmax),s0ag(imax,jmax)
 
@@ -181,6 +191,16 @@
 150        continue
         call ia_ext(1,1,s0g,.true.)
         call ia_ext(1,2,s0n,.true.)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0018 species amounts of the snow, carried below through the same operators as s0n
+        do nw = 1, ns_wiso
+          do j=1,jmax
+            do i=1,imax
+              s0w(i,j,nw) = ws_r(i,j,nw)*s0n(i,j)
+            enddo
+          enddo
+        enddo
+#endif
 !
 !--2.3. Calls to advection and diffusion routines.
 !-------------------------------------------------
@@ -235,6 +255,27 @@
                 s0n(i,j) = s1(i,j)
               enddo
             enddo
+#if ( WISOOCN == 1 )
+            do nw = 1, ns_wiso                ! dmr&clo wiso:3b:0018
+              do j=1,jmax
+                do i=1,imax
+                  s1(i,j) = s0w(i,j,nw)
+                enddo
+              enddo
+              call adv(dta*usnit,ut,vt,s0w(1,1,nw),s1)
+              do j=1,jmax
+                do i=1,imax
+                  s1(i,j) = 0.5*(s0w(i,j,nw)+s1(i,j))
+                enddo
+              enddo
+              call adv(dta*usnit,ut,vt,s0w(1,1,nw),s1)
+              do j=1,jmax
+                do i=1,imax
+                  s0w(i,j,nw) = s1(i,j)
+                enddo
+              enddo
+            enddo
+#endif
 !
             do j=1,jmax
               do i=1,imax
@@ -375,6 +416,16 @@
      &                  sm,s0n,sxn,sxxn,syn,syyn,sxyn)
               call advy(dta*usnit,vt,zerolo,
      &                  sm,s0n,sxn,sxxn,syn,syyn,sxyn)
+#if ( WISOOCN == 1 )
+              do nw = 1, ns_wiso              ! dmr&clo wiso:3b:0018
+                call advx(dta*usnit,ut,onelo,sm,s0w(1,1,nw),
+     &               ws_mx(1,1,nw),ws_mxx(1,1,nw),ws_my(1,1,nw),
+     &               ws_myy(1,1,nw),ws_mxy(1,1,nw))
+                call advy(dta*usnit,vt,zerolo,sm,s0w(1,1,nw),
+     &               ws_mx(1,1,nw),ws_mxx(1,1,nw),ws_my(1,1,nw),
+     &               ws_myy(1,1,nw),ws_mxy(1,1,nw))
+              enddo
+#endif
 !
               call advx(dta*usnit,ut,onelo,
      &                  sm,s0a,sxa,sxxa,sya,syya,sxya)
@@ -417,6 +468,16 @@
      &                  sm,s0n,sxn,sxxn,syn,syyn,sxyn)
               call advx(dta*usnit,ut,zerolo,
      &                  sm,s0n,sxn,sxxn,syn,syyn,sxyn)
+#if ( WISOOCN == 1 )
+              do nw = 1, ns_wiso              ! dmr&clo wiso:3b:0018
+                call advy(dta*usnit,vt,onelo,sm,s0w(1,1,nw),
+     &               ws_mx(1,1,nw),ws_mxx(1,1,nw),ws_my(1,1,nw),
+     &               ws_myy(1,1,nw),ws_mxy(1,1,nw))
+                call advx(dta*usnit,ut,zerolo,sm,s0w(1,1,nw),
+     &               ws_mx(1,1,nw),ws_mxx(1,1,nw),ws_my(1,1,nw),
+     &               ws_myy(1,1,nw),ws_mxy(1,1,nw))
+              enddo
+#endif
 !
               call advy(dta*usnit,vt,onelo,
      &                  sm,s0a,sxa,sxxa,sya,syya,sxya)
@@ -552,6 +613,25 @@
         enddo
       enddo
       call ia_ext(4,2,s0n,.true.)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0018 the species amounts with the snow's diffusion operator: the same number of iterations
+      nsdif = ws_dif_nlast
+      do nw = 1, ns_wiso
+        do j=1,jmax
+          do i=1,imax
+            fld0(i,j) = s0w(i,j,nw)/area(i,j)
+          enddo
+        enddo
+        ws_dif_nfix = nsdif
+        call diffus(dta,difhx,difhy,fld0,fld1)
+        ws_dif_nfix = 0
+        do j=1,jmax
+          do i=1,imax
+            s0w(i,j,nw) = max(zero,fld1(i,j)*area(i,j))
+          enddo
+        enddo
+      enddo
+#endif
 !
       do j=1,jmax
         do i=1,imax
@@ -645,6 +725,14 @@
         do 190 j=js1,js2
           zindhe = real(max(0,isign(1,j-jeq)))
           do 180 i=is1(j),is2(j)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0018 ratio of the snow after transport, where there is snow (kept otherwise)
+            if (s0n(i,j).gt.zeps1) then
+              do nw = 1, ns_wiso
+                ws_r(i,j,nw) = s0w(i,j,nw)/s0n(i,j)
+              enddo
+            endif
+#endif
 !
 !  2.5.1. Recover mean values over the grid squares.
 !
@@ -714,6 +802,10 @@
            tbq(ims2+1,jj,3) = tbq(ims1,jj,3)
            qstobq(ims1-1,jj) = qstobq(ims2,jj)
            qstobq(ims2+1,jj) = qstobq(ims1,jj)
+#if ( WISOOCN == 1 )
+           ws_r(ims1-1,jj,:) = ws_r(ims2,jj,:)     ! dmr&clo wiso:3b:0018
+           ws_r(ims2+1,jj,:) = ws_r(ims1,jj,:)
+#endif
 !age       agen(ims1-1,jj) = agen(ims2,jj)
 !age       agen(ims2+1,jj) = agen(ims1,jj)
 !age       ageg(ims1-1,jj) = ageg(ims2,jj)

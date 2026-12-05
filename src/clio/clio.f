@@ -372,6 +372,7 @@ c~       dimension irn(imax,8), jrn(jmax,8)
 #if ( WISOOCN == 1 )
       use wisoocn_mod, only: wisoocn_check     ! dmr&clo wiso:3b:0010
       use wisoocn_budget_mod, only: wob_end_step   ! dmr&clo wiso:3b:0013
+      use wisoocn_snow_mod, only: ws_check         ! dmr&clo wiso:3b:0018
 #endif
 
 #if ( BRINES >= 1 )
@@ -518,6 +519,7 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
 #if ( WISOOCN == 1 )
 ! dmr&clo wiso:3b:0010 yearly extremes and means of the isotope ratios (outputdata/globals/wisoocn_check.txt)
         if (xjour1.lt.xjour) call wisoocn_check(iyear)
+        if (xjour1.lt.xjour) call ws_check(iyear)   ! dmr&clo wiso:3b:0018
 #endif
 !dmr ###        else
 !dmr ###        call outave(iyear,xjour,xjour1)

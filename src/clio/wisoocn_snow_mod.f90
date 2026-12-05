@@ -1,0 +1,168 @@
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+!   Copyright 2026 Didier M. Roche (a.k.a. dmr) | iLOVECLIM / FRATRES coding group
+
+!   Licensed under the Apache License, Version 2.0 (the "License");
+!   you may not use this file except in compliance with the License.
+!   You may obtain a copy of the License at
+
+!       http://www.apache.org/licenses/LICENSE-2.0
+
+!   Unless required by applicable law or agreed to in writing, software
+!   distributed under the License is distributed on an "AS IS" BASIS,
+!   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+!   See the License for the specific language governing permissions and
+!   limitations under the License.
+
+!   Style sheet: v1.0.0
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+#include "choixcomposantes.h"
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+!      MODULE: [wisoocn_snow_mod]
+!
+!>     @brief Water isotopes of the snow on CLIO's sea ice (WISOOCN = 1): state, transport helpers, check
+!!            (wiso:3b:0018, step S1 of the snow-on-ice isotope store).
+!
+!      DESCRIPTION:
+!
+!>     State: the ratio of each species in the snow on sea ice, ws_r(i,j,n), n = r16, r17, r18, r2h (n = ns - io_wiso0),
+!!     with the second-order moments of the species amounts for the Prather advection (ws_mx, ws_my, ws_mxx, ws_myy,
+!!     ws_mxy), kept from step to step as the snow's own moments (moment_mod).
+!!     Transport (icdadv): the species amounts s0w = ws_r * s0n go through the same operators as the snow volume s0n:
+!!     the same advx/advy pairs (the area sm is reset at each pair, so every field sees the same sm), the same
+!!     diffusion operator (diffus with the number of iterations that the snow used: ws_dif_nfix; each iteration is
+!!     linear), the same clips at zero; afterwards ws_r = s0w/s0n where there is snow. All these are of degree one in
+!!     the field, so a uniform ratio stays uniform to rounding and the transport changes no ratio by itself.
+!!     S1: no thermodynamics yet (the snow keeps its ratio through accumulation and melt; the ocean still receives the
+!!     returned snow at its surface ratio): the climate and the ocean isotopes are those of v1.4.16.
+!!     Start: ws_r = the ocean surface ratio of the cell, moments = ratio * the snow's moments (wisoocn_init).
+!!     Check: outputdata/globals/wisoocn_snowcheck.txt, yearly, per species, snow-mass weighted mean, minimum and maximum
+!!     of R - 1 (permil) over the cells with snow, and the snow mass.
+!
+!      REFERENCES: ROADMAP 3b, snow-on-ice isotope store (S0 run, 4 Dec 2026), D73.
+!
+!      AUTHORS: dmr&clo
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+      module wisoocn_snow_mod
+
+#if ( WISOOCN == 1 )
+
+        use global_constants_mod, only: ip, dblp=>dp
+        use para0_mod,            only: imax, jmax, ns_wiso
+
+        implicit none
+
+        private
+
+        public :: ws_start, ws_check
+        public :: ws_r, ws_mx, ws_my, ws_mxx, ws_myy, ws_mxy, ws_dif_nfix, ws_dif_nlast
+
+        real(dblp), dimension(imax, jmax, ns_wiso), save :: ws_r   = 1.0_dblp   !< ratio of the snow on sea ice
+        real(dblp), dimension(imax, jmax, ns_wiso), save :: ws_mx  = 0.0_dblp, ws_my  = 0.0_dblp,                     &
+                                                            ws_mxx = 0.0_dblp, ws_myy = 0.0_dblp, ws_mxy = 0.0_dblp
+        integer(ip), save :: ws_dif_nfix  = 0      !< > 0: diffus does exactly this number of iterations
+        integer(ip), save :: ws_dif_nlast = 0      !< iterations of the last diffus call
+
+        character(len=*), parameter :: CHECK_FILE = 'outputdata/globals/wisoocn_snowcheck.txt'
+
+      contains
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   Start: the snow at the ocean surface ratio of its cell, moments in proportion to the snow's
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine ws_start(iyear)
+
+          use bloc0_mod,  only: scal, ks2
+          use para0_mod,  only: io_wiso0
+          use moment_mod, only: sxn, syn, sxxn, syyn, sxyn
+
+          integer(ip), intent(in) :: iyear
+          integer(ip) :: n
+
+          do n = 1, ns_wiso
+            ws_r(:,:,n)   = scal(:,:,ks2,io_wiso0+n)
+            ws_mx(:,:,n)  = ws_r(:,:,n)*sxn(:,:)
+            ws_my(:,:,n)  = ws_r(:,:,n)*syn(:,:)
+            ws_mxx(:,:,n) = ws_r(:,:,n)*sxxn(:,:)
+            ws_myy(:,:,n) = ws_r(:,:,n)*syyn(:,:)
+            ws_mxy(:,:,n) = ws_r(:,:,n)*sxyn(:,:)
+          enddo
+          write(*,*) "wisoocn_init: snow on sea ice at the ocean surface ratio of its cell (S1, wiso:3b:0018)"
+          call check_write(iyear, 'start', .true.)
+
+        end subroutine ws_start
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   Yearly check
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine ws_check(iyear)
+
+          integer(ip), intent(in) :: iyear
+
+          call check_write(iyear, 'year', .false.)
+
+        end subroutine ws_check
+
+        subroutine check_write(iyear, tag, first)
+
+          use bloc0_mod,  only: tms, is1, is2, js1, js2, ks2
+          use ice_mod,    only: hnbq, albq, rhon
+          use dynami_mod, only: area
+
+          integer(ip),      intent(in) :: iyear
+          character(len=*), intent(in) :: tag
+          logical,          intent(in) :: first
+
+          real(dblp)  :: m, w, dev, s(ns_wiso), dmin(ns_wiso), dmax(ns_wiso)
+          integer(ip) :: i, j, n, unit
+
+          m    = 0.0_dblp
+          s    = 0.0_dblp
+          dmin =  huge(1.0_dblp)
+          dmax = -huge(1.0_dblp)
+          do j = js1, js2
+            do i = is1(j), is2(j)
+              w = (1.0_dblp - albq(i,j))*hnbq(i,j)*rhon*area(i,j)*tms(i,j,ks2)
+              if (w <= 0.0_dblp) cycle
+              m = m + w
+              do n = 1, ns_wiso
+                dev     = ws_r(i,j,n) - 1.0_dblp
+                s(n)    = s(n) + w*dev
+                dmin(n) = min(dmin(n), dev)
+                dmax(n) = max(dmax(n), dev)
+              enddo
+            enddo
+          enddo
+          if (m > 0.0_dblp) then
+            s = s/m
+          else
+            dmin = 0.0_dblp
+            dmax = 0.0_dblp
+          endif
+
+          if (first) then
+            open(newunit = unit, file = CHECK_FILE, status = 'replace', action = 'write')
+            write(unit, '(a)') '# wiso:3b:0018 snow on sea ice, R - 1 in permil over the cells with snow (snow-mass'//  &
+                               ' weighted mean, min, max) for r16 r17 r18 r2h, then the snow mass (kg)'
+          else
+            open(newunit = unit, file = CHECK_FILE, status = 'old', position = 'append', action = 'write')
+          endif
+          write(unit, '(i8,1x,a5,12es24.15,es16.7)') iyear, tag, (1.0e3_dblp*s(n), 1.0e3_dblp*dmin(n),                 &
+                                                    1.0e3_dblp*dmax(n), n = 1, ns_wiso), m
+          close(unit)
+
+        end subroutine check_write
+
+#endif
+
+      end module wisoocn_snow_mod
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+!      The End of All Things (op. cit.)
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
