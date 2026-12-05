@@ -11,6 +11,9 @@
 !  modif : 24/12/99
 
       use clio_saltbud_mod, only: sb_icesh, im_mark   ! dmr&clo wiso:3b:0003, 0004
+#if ( BUDGET_DIAG == 1 )
+      use clio_saltbud_mod, only: sn_cell, sn_points  ! dmr&clo wiso:3b:0017
+#endif
       use comemic_mod, only: flag_snow_to_flux, iyear, nstpyear
 
 
@@ -111,6 +114,9 @@
 #endif
 
       real   qref,qclim
+#if ( BUDGET_DIAG == 1 )
+      real   sn_h0                                ! dmr&clo wiso:3b:0017 snow budget
+#endif
       real   dzsdts ! ISO2 see below,DUM
 
 !dmr&mab --- debug !
@@ -265,8 +271,14 @@
             ffltbq(i,j) = 0.0
             qfvbq(i,j)  = 0.0
             hgcol(i,j)  = 0.0
+#if ( BUDGET_DIAG == 1 )
+            sn_h0 = hnbq(i,j)                      ! dmr&clo wiso:3b:0017 snow budget
+#endif
             hnbq(i,j)   = hnbq(i,j)*max(zero,
      &           sign(one,hnbq(i,j)-zeps2))
+#if ( BUDGET_DIAG == 1 )
+            call sn_cell(i,j,1,(1.0-albq(i,j))*(hnbq(i,j)-sn_h0)*rhon)
+#endif
             dmnbq(i,j)  = 0.0
             dmgbq(i,j)  = 0.0
             dmgwi(i,j)  = 0.0
@@ -300,9 +312,16 @@
 !
             zindg      = tms(i,j,ks2)*max(zero,
      &           sign(one,-hgbq(i,j)))
+#if ( BUDGET_DIAG == 1 )
+            sn_h0 = hnbq(i,j)                      ! dmr&clo wiso:3b:0017 snow budget
+#endif
             hgbq(i,j)  = hgbq(i,j)+zindg*rhon*hnbq(i,j)/rho0
             hnbq(i,j)  = (1.0-zindg)*hnbq(i,j)+zindg
      &           *hgbq(i,j)*(rho0-rhog)/rhon
+#if ( BUDGET_DIAG == 1 )
+            call sn_cell(i,j,2,(1.0-albq(i,j))*(hnbq(i,j)-sn_h0)*rhon)
+            sn_h0 = (1.0-albq(i,j))*hnbq(i,j)
+#endif
 !     dmgbq(i,j) = zindg*(1.0-albq(i,j))*rhog*hgbq(i,j)
             dmgwi(i,j) = zindg*(1.0-albq(i,j))*rhog*hgbq(i,j)
 !
@@ -331,6 +350,9 @@
             hgbq(i,j)   = hgbq(i,j)*zh
             qstobq(i,j) = qstobq(i,j)*zh
             albq(i,j)   = (albq(i,j)+(zh-1.0))/zh
+#if ( BUDGET_DIAG == 1 )
+            call sn_cell(i,j,3,((1.0-albq(i,j))*hnbq(i,j)-sn_h0)*rhon)
+#endif
  200     continue
  210  continue
       call im_mark(3)                              ! dmr&clo wiso:3b:0004 sea-ice budget: particular cases done
@@ -464,6 +486,9 @@
 !--5.3. Call to ice growth routine.
 !-----------------------------------
 !
+#if ( BUDGET_DIAG == 1 )
+      call sn_points(nbpb,npb)                     ! dmr&clo wiso:3b:0017 snow budget in fontbc
+#endif
       call fontbc(1,nbpb)
 !
 !--5.4. Back to the geographic grid.

@@ -31,6 +31,9 @@
      &              , fltbqb, dvlbqb, cldqb, fsolgb, psbqb, tabqb 
      &              , vabqb, ratbqb, tfub, qabqb, hnpbqb, fbbqb
      &              , qlbbqb, thcmb
+#if ( BUDGET_DIAG == 1 )
+      use clio_saltbud_mod, only: sn_pt                 ! dmr&clo wiso:3b:0017
+#endif
 
       use ice_mod, only: hndif, hgdif, tfsn, rcpn, tfsg, rcpg, emig
      >                 , hnzst, xkn, xkg, hth, xlg, hgmin, ddtb, swiqst
@@ -47,6 +50,9 @@
 !--- more locales
       integer(kind=ip), intent(in):: kideb, kiut
       integer(kind=ip):: ji, jt
+#if ( BUDGET_DIAG == 1 )
+      real(kind=dblp) :: zsnh0                          ! dmr&clo wiso:3b:0017
+#endif
       real(kind=dblp) :: zeps, zeps0, zeps1, zind1, zind23, zignn, zignm
      >                  , zig, zigm, xknw, xkgw, he, zhe, heshth, gdif
      >                  , zk, zdh, zhg, zst, zexpo, zfsab, zhq, rhoa, ce
@@ -385,6 +391,14 @@
      &                -zab(ji)-hnpbqb(ji))
         dvsbqb(ji) =  min(zero,dvsbqb(ji))
         dmnbqb(ji) =  rhon*dvsbqb(ji)
+#if ( BUDGET_DIAG == 1 )
+! dmr&clo wiso:3b:0017 snow budget: accumulation, then the rest of the change as surface melt (= dmnbqb when the
+!         accumulation is kept whole)
+        call sn_pt(ji,4,(1.0-albqb(ji))*hnpbqb(ji)*rhon)
+        call sn_pt(ji,5,(1.0-albqb(ji))*(hnbqb(ji)-zab(ji)-hnpbqb(ji))
+     &              *rhon)
+        zsnh0      =  hnbqb(ji)
+#endif
         zqfont     =  max(zero,-zhf)*xln
         zdhg(ji)   = -zqfont/xlg
         zqf        =  qstbqb(ji)+zdhg(ji)*xlg
@@ -399,6 +413,9 @@
 !
         zdhcf      =  hnbqb(ji)-parsub*fleb(ji)/(rhon*xsn)*ddtb
         hnbqb(ji)  =  max(zero,zdhcf)
+#if ( BUDGET_DIAG == 1 )
+        call sn_pt(ji,6,(1.0-albqb(ji))*(hnbqb(ji)-zsnh0)*rhon)
+#endif
         zhn        =  1.0-max(zero,sign(one,-hnbqb(ji)))
         zdhg(ji)   =  zdhg(ji)-max(zero,-zdhcf)*rhon/rhog
 !
@@ -454,6 +471,9 @@
         zhnfi      =  zhni+zdhnm
         hnbqb(ji)  =  max(zero,zhnfi)
         dmnbqb(ji) =  dmnbqb(ji)+(1.0-albqb(ji))*(hnbqb(ji)-zhni)*rhon
+#if ( BUDGET_DIAG == 1 )
+        call sn_pt(ji,7,(1.0-albqb(ji))*(hnbqb(ji)-zhni)*rhon)
+#endif
         zfocea(ji) = -(zihg*zdhgm*xlg+(zhnfi-hnbqb(ji))*xln)/ddtb
         qstbqb(ji) =  zihgnew*qstbqb(ji)
 !
@@ -555,6 +575,9 @@
 !
 !  Actualize new snow and ice thickness.
 !
+#if ( BUDGET_DIAG == 1 )
+        call sn_pt(ji,8,(1.0-albqb(ji))*(zhnnew-hnbqb(ji))*rhon)
+#endif
         hnbqb(ji)  = zhnnew
         hgbqb(ji)  = zhgnew
       enddo
@@ -605,6 +628,9 @@
         dmgbqb(ji) = dmgbqb(ji)+dvlbqb(ji)*rhog
         dvn        = zian*(zab(ji)-albqb(ji))*hnbqb(ji)
         dmnbqb(ji) = dmnbqb(ji)+dvn*rhon
+#if ( BUDGET_DIAG == 1 )
+        call sn_pt(ji,9,dvn*rhon)
+#endif
         hnbqb(ji)  = ziq*hnbqb(ji)
         hnbqb(ji)  = ziq*hnbqb(ji)*(1.0-albqb(ji))
      &               /max(zeps,1.0-zalbqb(ji))

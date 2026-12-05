@@ -54,6 +54,16 @@
 !!     scale): a difference between the two is a salt imbalance from the two metrics. The ratio area/aire (min, max
 !!     over the ocean cells) is written in the header. Mm of water over the CLIO earth, one line per 30 steps in
 !!     outputdata/globals/clio_icebud.txt.
+!!     Snow on sea ice by process (wiso:3b:0017, S0 of the snow-on-ice isotope store), mass in kg weighted by the
+!!     sea-ice area as above, terms per 30 steps in outputdata/globals/clio_snowbud.txt:
+!!         thersf:  CLIP thin snow set to 0 (zeps2); P41 snow turned into ice when the ice vanishes (section 4.1, no
+!!                  water returned to the ocean); P4R sections 4.2, 4.3 (should be 0)
+!!         fontbc:  ACC snowfall accumulation (the capture that thersf takes from the freshwater); MS surface melt;
+!!                  SUB sublimation/condensation (water to/from the atmosphere); TA total ablation of the ice; WI
+!!                  white ice (snow flooded, returned as dmnbq while dmgwi records it); LAT lateral ablation
+!!         S_thermo - (ACC + MS + SUB + TA + WI + LAT) = geometry (lead opening, acrlbq) and rounding
+!!     with the snow-mass changes of icebud (S_dyna, S_adv, S_part, S_thermo, S_rest) and dmnbq: MS + TA + WI + LAT
+!!     should be dmnbq (the snow water returned to the ocean).
 !!     Inside icdadv (wiso:3b:0006): ice and snow volume (times rhog, rhon) per hemisphere (south j < jeq, north
 !!     j >= jeq) on the ocean cells of the update (js1..js2, is1..is2, times tms) at the sub-stages of the routine:
 !!         E   extensive fields of 2.2 against the state at entry (should be 0)
@@ -86,6 +96,7 @@
         private
 
         public :: sb_mark, sb_scale_bc, sb_scale_k, sb_end_step, sb_icesh, im_mark
+        public :: sn_cell, sn_points, sn_pt                                       ! wiso:3b:0017
         public :: ia_state, ia_ext, ia_addclip, ia_cur, ia_diffus, ia_dfinfo
 
         integer(ip), parameter :: NST = 7                      !< stages
@@ -128,6 +139,12 @@
         real(dblp),  allocatable, save :: id_cdef(:,:), id_clk(:,:)   !< cumulative per-cell defect and leak (kg)
         integer(ip), save :: unit_d = -1, unit_t = -1
         logical,     save :: opened_d = .false.
+        integer(ip), parameter :: SN_CLIP = 1, SN_P41 = 2, SN_P4R = 3, SN_ACC = 4, SN_MS = 5, SN_SUB = 6, SN_TA = 7,  &
+                                  SN_WI = 8, SN_LAT = 9, NSN = 9                ! wiso:3b:0017 snow terms
+        real(dblp),  save :: sn(NSN)   = 0.0_dblp            !< snow terms accumulated (kg)
+        integer(ip), allocatable, save :: sn_idx(:)          !< gathered point -> linear (i,j) index (thersf npb)
+        integer(ip), save :: unit_s = -1
+        logical,     save :: opened_s = .false.
 
 
       contains
@@ -152,6 +169,46 @@
 
 #endif
         end subroutine sb_mark
+
+        subroutine sn_cell(i, j, k, dm)              ! snow term k, mass change dm (kg m-2 of the cell) at (i,j)
+
+          use dynami_mod,  only: area
+          use bloc0_mod,   only: tms, ks2
+
+          integer(ip), intent(in) :: i, j, k
+          real(dblp),  intent(in) :: dm
+
+#if ( BUDGET_DIAG == 1 )
+          sn(k) = sn(k) + dm*area(i,j)*tms(i,j,ks2)
+#endif
+        end subroutine sn_cell
+
+        subroutine sn_points(n, idx)                 ! the gathered points of fontbc (thersf: nbpb, npb)
+
+          integer(ip), intent(in) :: n
+          integer(ip), intent(in) :: idx(*)
+
+#if ( BUDGET_DIAG == 1 )
+          if (allocated(sn_idx)) deallocate(sn_idx)
+          allocate(sn_idx(max(n,1)))
+          if (n > 0) sn_idx(1:n) = idx(1:n)
+#endif
+        end subroutine sn_points
+
+        subroutine sn_pt(ji, k, dm)                  ! snow term k, mass change dm (kg m-2) at gathered point ji
+
+          use para0_mod,   only: imax
+
+          integer(ip), intent(in) :: ji, k
+          real(dblp),  intent(in) :: dm
+
+#if ( BUDGET_DIAG == 1 )
+          integer(ip) :: i, j
+          i = mod(sn_idx(ji) - 1, imax) + 1
+          j = (sn_idx(ji) - 1)/imax + 1
+          call sn_cell(i, j, k, dm)
+#endif
+        end subroutine sn_pt
 
         subroutine im_mark(stage)    ! sea ice, snow: 0 start, 1 after icdyna, 2 after icdadv, 3 thersf section 4, 4 after thersf
 
@@ -672,6 +729,27 @@
           write(unit_i, '(i8,18es11.3)') numit, di(1,:)*f, sum(di(1,:))*f, dm(1)*f, (di(1,4) - dm(1))*f, dm(4)*f,       &
                                         dm(2)*f, di(2,:)*f, sum(di(2,:))*f, dm(3)*f, (di(2,4) - dm(3))*f
           flush(unit_i)
+
+          ! wiso:3b:0017 snow on sea ice by process
+          if (.not. opened_s) then
+            open(newunit=unit_s, file='outputdata/globals/clio_snowbud.txt', form='formatted', status='replace',     &
+                 action='write')
+            write(unit_s, '(a)') '# CLIO snow on sea ice by process (clio_saltbud_mod, wiso:3b:0017), mm of water over'// &
+                                 ' the CLIO earth per 30 steps, weighted by the sea-ice area; S_* from clio_icebud;'//  &
+                                 ' geo = S_thermo - (ACC+MS+SUB+TA+WI+LAT); ret = MS+TA+WI+LAT (water to the ocean),'// &
+                                 ' ret-dmnbq should be 0'
+            write(unit_s, '(a)') '#  numit  S_total    S_adv      S_part     S_thermo   S_rest     CLIP       P41'//   &
+                                 '        P4R        ACC        MS         SUB        TA         WI         LAT'//      &
+                                 '        geo        ret        ret-dmnbq  dmgwi'
+            opened_s = .true.
+          endif
+          write(unit_s, '(i8,18es11.3)') numit, sum(di(2,:))*f, di(2,2)*f, di(2,3)*f, di(2,4)*f, di(2,5)*f,            &
+                 sn(SN_CLIP)*f, sn(SN_P41)*f, sn(SN_P4R)*f, sn(SN_ACC)*f, sn(SN_MS)*f, sn(SN_SUB)*f, sn(SN_TA)*f,      &
+                 sn(SN_WI)*f, sn(SN_LAT)*f, (di(2,4) - sum(sn(SN_ACC:SN_LAT)))*f,                                      &
+                 (sn(SN_MS) + sn(SN_TA) + sn(SN_WI) + sn(SN_LAT))*f,                                                    &
+                 (sn(SN_MS) + sn(SN_TA) + sn(SN_WI) + sn(SN_LAT) - dm(3))*f, dm(2)*f
+          flush(unit_s)
+          sn = 0.0_dblp
 
         end subroutine write_ice
 
