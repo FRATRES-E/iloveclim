@@ -34,6 +34,10 @@
 #if ( BUDGET_DIAG == 1 )
       use clio_saltbud_mod, only: sn_pt                 ! dmr&clo wiso:3b:0017
 #endif
+#if ( WISOOCN == 1 )
+      use para0_mod, only: ns_wiso                      ! dmr&clo wiso:3b:0019
+      use wisoocn_snow_mod, only: wsrb, wsnb
+#endif
 
       use ice_mod, only: hndif, hgdif, tfsn, rcpn, tfsg, rcpg, emig
      >                 , hnzst, xkn, xkg, hth, xlg, hgmin, ddtb, swiqst
@@ -52,6 +56,10 @@
       integer(kind=ip):: ji, jt
 #if ( BUDGET_DIAG == 1 )
       real(kind=dblp) :: zsnh0                          ! dmr&clo wiso:3b:0017
+#endif
+#if ( WISOOCN == 1 )
+      real(kind=dblp) :: zwsd                           ! dmr&clo wiso:3b:0019
+      integer(kind=ip):: nws
 #endif
       real(kind=dblp) :: zeps, zeps0, zeps1, zind1, zind23, zignn, zignm
      >                  , zig, zigm, xknw, xkgw, he, zhe, heshth, gdif
@@ -391,6 +399,16 @@
      &                -zab(ji)-hnpbqb(ji))
         dvsbqb(ji) =  min(zero,dvsbqb(ji))
         dmnbqb(ji) =  rhon*dvsbqb(ji)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0019 the snowfall mixed into the snow; every later loss of this step at the mixed ratio
+        zwsd = zab(ji)+hnpbqb(ji)
+        if (zwsd.gt.0.0) then
+          do nws = 1, ns_wiso
+            wsrb(ji,nws) = (zab(ji)*wsrb(ji,nws)+hnpbqb(ji)*wsnb(ji,nws))
+     &                     /zwsd
+          enddo
+        endif
+#endif
 #if ( BUDGET_DIAG == 1 )
 ! dmr&clo wiso:3b:0017 snow budget: accumulation, then the rest of the change as surface melt (= dmnbqb when the
 !         accumulation is kept whole)

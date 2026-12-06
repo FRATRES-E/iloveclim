@@ -39,8 +39,9 @@
 !!     with the signs of clio_saltbud_mod (sum of the terms = scaldt applied by scale). All other operators (advection,
 !!     diffusion, convection, vertical solver) conserve; RES = dO' - SRF - BOT - DER shows if they do not.
 !!     wiso:3b:0014, surface fluxes: SRF split (thersf, wisoocn_mod) into FW (fwat: P - E - runoff over the ocean cell),
-!!     SN (snow captured on sea ice, at the snowfall ratio) and LC (water at the local surface ratio: snow returned by
-!!     the ice, fevabq, frapsav), SRF - FW - SN - LC as a check; and, at the coupler (wob_coupler, ec_co2oc), the fwat
+!!     SN (snow on sea ice: captured at the snowfall ratio, returned at the snow ratio since 3b:0019, at the local
+!!     surface ratio before) and LC (water at the local surface ratio: fevabq, frapsav; with the returned snow before
+!!     3b:0019), SRF - FW - SN - LC as a check; and, at the coupler (wob_coupler, ec_co2oc), the fwat
 !!     amounts on the ECBilt grid (Fa = -sumofwf * fracto * darea) and on the CLIO grid (Fo = fwat * aire), Rcp = Fa - Fo
 !!     (regridding; volumes with 1000 kg m-3, while CLIO divides fwat by rho0: FW = Fo * 1000/rho0 per day).
 !!     With CLIO's fixed volume the inventory changes by the isotope amount of the freshwater minus the same water at
@@ -252,8 +253,9 @@
                                      ' minus water, permil * mm (global means over the Earth), per 30 CLIO steps'
               write(units(n), '(a)') '# O = sum (R - 1) V; dO over the month; SRF surface flux, BOT bottom outflow,'//   &
                                      ' DER global correction (deriv) of scale; RES = dO - SRF - BOT - DER'
-              write(units(n), '(a)') '# SRF = FW (fwat) + SN (snow captured on sea ice) + LC (water at the local'//      &
-                                     ' ratio), chk = SRF - FW - SN - LC; fwat at the coupler: Fa (ECBilt grid),'//      &
+              write(units(n), '(a)') '# SRF = FW (fwat) + SN (snow on sea ice: captured, returned at the snow ratio)'// &
+                                     ' + LC (water at the local ratio), chk = SRF - FW - SN - LC;'//                   &
+                                     ' fwat at the coupler: Fa (ECBilt grid),'//                                        &
                                      ' Fo (CLIO grid), Rcp = Fa - Fo (volumes at 1000 kg/m3)'
               write(units(n), '(a)') '#  year month   O                      dO                     SRF'//             &
                                      '                    BOT                    DER                    RES'//         &

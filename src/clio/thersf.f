@@ -50,6 +50,7 @@
 #if ( WISOOCN == 1 )
       use para0_mod,   only: io_wiso0, ns_wiso   ! dmr&clo wiso:3b:0010, 0014
       use wisoocn_surf_mod, only: wo_fwat, wo_hnplbq, wo_sfw, wo_ssn, wo_slc
+      use wisoocn_snow_mod, only: ws_r, wsrb, wsnb     ! dmr&clo wiso:3b:0019
 #endif
       use para_mod,    only: nkb0
       use bloc0_mod,   only: phiss, phivs, scs, frapsav, scal, is1, is2, tms
@@ -142,7 +143,7 @@
       real :: DUM, pme
 #if ( WISOOCN == 1 )
       real :: wo_rs, wo_rsn, wo_a, wo_b, wo_c       ! dmr&clo wiso:3b:0014
-      integer :: nwo
+      integer :: nwo, jwo, iwo, jjwo                  ! dmr&clo wiso:3b:0019
 #endif
       common/lowat/ zfwat
 !     dimension rrro(imax,jmax),dd1o(imax,jmax),dd2o(imax,jmax)
@@ -489,7 +490,31 @@
 #if ( BUDGET_DIAG == 1 )
       call sn_points(nbpb,npb)                     ! dmr&clo wiso:3b:0017 snow budget in fontbc
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0019 snow ratio and snowfall ratio on the points of fontbc
+      do jjwo = 1, nbpb
+        iwo = mod(npb(jjwo)-1,imax)+1
+        jwo = (npb(jjwo)-1)/imax+1
+        do nwo = 1, ns_wiso
+          wsrb(jjwo,nwo) = ws_r(iwo,jwo,nwo)
+          if (hnplbq(iwo,jwo).gt.0.0) then
+            wsnb(jjwo,nwo) = wo_hnplbq(iwo,jwo,nwo)/hnplbq(iwo,jwo)
+          else
+            wsnb(jjwo,nwo) = wsrb(jjwo,nwo)
+          endif
+        enddo
+      enddo
+#endif
       call fontbc(1,nbpb)
+#if ( WISOOCN == 1 )
+      do jjwo = 1, nbpb                            ! dmr&clo wiso:3b:0019
+        iwo = mod(npb(jjwo)-1,imax)+1
+        jwo = (npb(jjwo)-1)/imax+1
+        do nwo = 1, ns_wiso
+          ws_r(iwo,jwo,nwo) = wsrb(jjwo,nwo)
+        enddo
+      enddo
+#endif
 !
 !--5.4. Back to the geographic grid.
 !-----------------------------------
@@ -905,8 +930,10 @@
                 wo_rsn = wo_rs
               endif
               wo_a = raptime*wo_fwat(i,j,nwo) - zfwat(i,j)
+! dmr&clo wiso:3b:0019 the snow on sea ice: captured at the snowfall ratio, returned (dmnbq) at the snow ratio
               wo_b = -(wo_rsn - 1.0)*zhnpbq(i,j)*(1.-ain(i,j))*rhon
-              wo_c = (wo_rs - 1.0)*(-fevabq(i,j)*albq(i,j)*ddtb - dmnbq(i,j) + frapsav(i,j)*dzsdts*rho0*ddtb)
+     &               -(ws_r(i,j,nwo) - 1.0)*dmnbq(i,j)
+              wo_c = (wo_rs - 1.0)*(-fevabq(i,j)*albq(i,j)*ddtb + frapsav(i,j)*dzsdts*rho0*ddtb)
               phiss(i,j,ns) = -(DUM + (wo_a + wo_b + wo_c)/rho0)*unsdz(ks2)
               wo_sfw(i,j,nwo) = wo_a
               wo_ssn(i,j,nwo) = wo_b

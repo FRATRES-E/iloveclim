@@ -36,8 +36,12 @@
 !!     diffusion operator (diffus with the number of iterations that the snow used: ws_dif_nfix; each iteration is
 !!     linear), the same clips at zero; afterwards ws_r = s0w/s0n where there is snow. All these are of degree one in
 !!     the field, so a uniform ratio stays uniform to rounding and the transport changes no ratio by itself.
-!!     S1: no thermodynamics yet (the snow keeps its ratio through accumulation and melt; the ocean still receives the
-!!     returned snow at its surface ratio): the climate and the ocean isotopes are those of v1.4.16.
+!!     Thermodynamics (wiso:3b:0019, S2): on the points of fontbc (gathered in thersf as wsrb, with the snowfall ratio
+!!     wsnb = wo_hnplbq/hnplbq), the snowfall is mixed into the snow (accumulation, then every loss at the mixed ratio:
+!!     surface melt, total ablation, white ice, lateral ablation, all returned to the ocean through dmnbq); thersf then
+!!     gives the ocean the returned snow (dmnbq) at the snow ratio. The clip of thin snow and section 4.1 (snow to ice)
+!!     leave at the snow ratio (no ratio change; 4.1 does not occur in the S0 run). Sublimation and condensation of the
+!!     snow (zero in the S0 configuration) do not change the ratio.
 !!     Start: ws_r = the ocean surface ratio of the cell, moments = ratio * the snow's moments (wisoocn_init).
 !!     Check: outputdata/globals/wisoocn_snowcheck.txt, yearly, per species, snow-mass weighted mean, minimum and maximum
 !!     of R - 1 (permil) over the cells with snow, and the snow mass.
@@ -60,10 +64,13 @@
 
         public :: ws_start, ws_check
         public :: ws_r, ws_mx, ws_my, ws_mxx, ws_myy, ws_mxy, ws_dif_nfix, ws_dif_nlast
+        public :: wsrb, wsnb
 
         real(dblp), dimension(imax, jmax, ns_wiso), save :: ws_r   = 1.0_dblp   !< ratio of the snow on sea ice
         real(dblp), dimension(imax, jmax, ns_wiso), save :: ws_mx  = 0.0_dblp, ws_my  = 0.0_dblp,                     &
                                                             ws_mxx = 0.0_dblp, ws_myy = 0.0_dblp, ws_mxy = 0.0_dblp
+        real(dblp), dimension(imax*jmax, ns_wiso), save :: wsrb = 1.0_dblp       !< ws_r on the points of fontbc
+        real(dblp), dimension(imax*jmax, ns_wiso), save :: wsnb = 1.0_dblp       !< snowfall ratio, same points
         integer(ip), save :: ws_dif_nfix  = 0      !< > 0: diffus does exactly this number of iterations
         integer(ip), save :: ws_dif_nlast = 0      !< iterations of the last diffus call
 
