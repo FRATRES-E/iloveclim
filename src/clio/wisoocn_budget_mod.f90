@@ -43,7 +43,11 @@
 !!     surface ratio before) and LC (water at the local surface ratio: fevabq, frapsav; with the returned snow before
 !!     3b:0019), SRF - FW - SN - LC as a check; and, at the coupler (wob_coupler, ec_co2oc), the fwat
 !!     amounts on the ECBilt grid (Fa = -sumofwf * fracto * darea) and on the CLIO grid (Fo = fwat * aire), Rcp = Fa - Fo
-!!     (regridding; volumes with 1000 kg m-3, while CLIO divides fwat by rho0: FW = Fo * 1000/rho0 per day).
+!!     (regridding; volumes with 1000 kg m-3).
+!!     Mass units (wiso:3b:0023, O69): CLIO is Boussinesq, its cell mass is rho0 * V and it adds the freshwater mass m as
+!!     the volume m/rho0 (thersf), which conserves the mass; its volumes are masses / rho0. The terms O to chk are
+!!     written times rho0/1000, i.e. as mm of water at 1000 kg m-3 like Fa, Fo and the atmospheric and land budgets,
+!!     so that FW = Fo per day (before 3b:0023 the ocean terms were rho0-volumes and FW = Fo * 1000/rho0).
 !!     With CLIO's fixed volume the inventory changes by the isotope amount of the freshwater minus the same water at
 !!     the global mean ratio (3b:0015; the local surface ratio before): dO' = SRF + BOT + DER.
 !!     Units: permil times mm of water, global means over the Earth's surface (4 pi rterre^2, as clio_saltbud and
@@ -228,9 +232,9 @@
         subroutine wob_end_step()
 
           use bloc0_mod, only: tpstot
-          use const_mod, only: pi, rterre
+          use const_mod, only: pi, rterre, rho0
 
-          real(dblp)  :: o(NTRC), f, d, res
+          real(dblp)  :: o(NTRC), f, fm, d, res
           integer(ip) :: n, iy, im
 
           if (.not. started) then
@@ -243,6 +247,7 @@
           if (nstep < NSTEP_OUT) return
 
           f  = 1.0e12_dblp/(4.0_dblp*pi*rterre**2)*1.0e3_dblp*1.0e3_dblp      ! 1e12 m3 -> permil * mm (Earth)
+          fm = f*rho0/1.0e3_dblp                    ! dmr&clo wiso:3b:0023 ocean rho0-volumes -> mass (mm at 1000 kg/m3)
           iy = 1 + int(tpstot/(360.0_dblp*86400.0_dblp) - 1.0e-6_dblp)
           im = 1 + mod(int(tpstot/(30.0_dblp*86400.0_dblp) - 1.0e-6_dblp), 12)
           do n = 1, NTRC
@@ -250,7 +255,8 @@
               open(newunit = units(n), file = 'outputdata/globals/wisoocn_budget_'//TNAME(n)//'.txt',                  &
                    status = 'replace', action = 'write')
               write(units(n), '(a)') '# wiso:3b:0013 ocean isotope budget, tracer '//TNAME(n)//': amounts of species'//&
-                                     ' minus water, permil * mm (global means over the Earth), per 30 CLIO steps'
+                                     ' minus water, permil * mm (global means over the Earth), per 30 CLIO steps;'//   &
+                                     ' mass: mm of water at 1000 kg/m3 (wiso:3b:0023)'
               write(units(n), '(a)') '# O = sum (R - 1) V; dO over the month; SRF surface flux, BOT bottom outflow,'//   &
                                      ' DER global correction (deriv) of scale; RES = dO - SRF - BOT - DER'
               write(units(n), '(a)') '# SRF = FW (fwat) + SN (snow on sea ice: captured, returned at the snow ratio)'// &
@@ -263,10 +269,10 @@
                                      '                     chk                    Fa                     Fo'//          &
                                      '                     Rcp'
             endif
-            d   = (o(n) - o_month(n))*f
-            res = d - sum(t(:,n))*f
-            write(units(n), '(i7,i5,13es23.14)') iy, im, o(n)*f, d, t(T_SRF,n)*f, t(T_BOT,n)*f, t(T_DER,n)*f, res,     &
-                                                 sp(S_FW:S_LC,n)*f, (t(T_SRF,n) - sum(sp(S_FW:S_LC,n)))*f,               &
+            d   = (o(n) - o_month(n))*fm
+            res = d - sum(t(:,n))*fm
+            write(units(n), '(i7,i5,13es23.14)') iy, im, o(n)*fm, d, t(T_SRF,n)*fm, t(T_BOT,n)*fm, t(T_DER,n)*fm, res,  &
+                                                 sp(S_FW:S_LC,n)*fm, (t(T_SRF,n) - sum(sp(S_FW:S_LC,n)))*fm,             &
                                                  sp(S_FA:S_FO,n)*f, (sp(S_FA,n) - sp(S_FO,n))*f
             flush(units(n))
           enddo

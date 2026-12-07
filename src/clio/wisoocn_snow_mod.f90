@@ -55,7 +55,8 @@
 !!     from the thersf expressions of the ocean's SN (wsb_flux): ACC (captured snowfall, at its ratio) and RET (dmnbq, at
 !!     the snow ratio), so ACC + RET = -SN of wisoocn_budget; DEF = THM - ACC - RET (the mixing in fontbc, and any
 !!     mismatch between the snow the ocean gives and the snow fontbc receives); WDEF the same for the water (mm).
-!!     Monthly (30 CLIO steps), outputdata/globals/wisoocn_snowbud_<s>.txt, permil * mm (water: mm) over the Earth.
+!!     Monthly (30 CLIO steps), outputdata/globals/wisoocn_snowbud_<s>.txt, permil * mm (water: mm) over the Earth;
+!!     since wiso:3b:0023 (O69) written as mass, mm of water at 1000 kg/m3 (times rho0/1000), as the ocean budget.
 !!     Check: outputdata/globals/wisoocn_snowcheck.txt, yearly, per species, snow-mass weighted mean, minimum and maximum
 !!     of R - 1 (permil) over the cells with snow, and the snow mass.
 !
@@ -356,7 +357,7 @@
         subroutine wsb_end_step()
 
           use bloc0_mod, only: tpstot
-          use const_mod, only: pi, rterre
+          use const_mod, only: pi, rterre, rho0
 
           real(dblp)  :: f, def
           integer(ip) :: n, iy, im
@@ -367,6 +368,7 @@
           if (wb_nstep < NSTEP_OUT) return
 
           f  = 1.0e12_dblp/(4.0_dblp*pi*rterre**2)*1.0e3_dblp*1.0e3_dblp      ! 1e12 m3 -> permil * mm (Earth)
+          f  = f*rho0/1.0e3_dblp                  ! dmr&clo wiso:3b:0023 rho0-volumes -> mass (mm at 1000 kg/m3)
           iy = 1 + int(tpstot/(360.0_dblp*86400.0_dblp) - 1.0e-6_dblp)
           im = 1 + mod(int(tpstot/(30.0_dblp*86400.0_dblp) - 1.0e-6_dblp), 12)
           do n = 1, ns_wiso
@@ -374,8 +376,8 @@
               open(newunit = wb_units(n), file = 'outputdata/globals/wisoocn_snowbud_'//SNAME(n)//'.txt',              &
                    status = 'replace', action = 'write')
               write(wb_units(n), '(a)') '# wiso:3b:0021 isotope budget of the snow on sea ice, tracer '//SNAME(n)//     &
-                                        ': species minus water, permil * mm over the Earth (snow mass / rho0), per 30'// &
-                                        ' CLIO steps'
+                                        ': species minus water, permil * mm over the Earth (snow mass, mm of water at'// &
+                                        ' 1000 kg/m3, wiso:3b:0023), per 30 CLIO steps'
               write(wb_units(n), '(a)') '# N = sum (R - 1) m; dN over the month = OTH + ADV (icdadv) + CLIP (thin snow)'// &
                                         ' + P4 (thersf section 4) + THM (fontbc); ACC captured snowfall, RET returned'// &
                                         ' (dmnbq): ACC + RET = -SN of wisoocn_budget; DEF = THM - ACC - RET; WDEF the'// &

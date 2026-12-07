@@ -25,7 +25,8 @@ and writes, per year (from the end of the first complete year), the inventories 
 (global means over the Earth): A = 1000 (X - W), L = 1000 (L - W), O, the total T = A + L + O and its change dT, with
 the terms of the ocean budget that are not exchanges inside the three components:
     SN + LC   snow captured on sea ice (snowfall ratio) and returned (local ratio): Q3a, no isotope store in the snow
-    FW - Fa   fwat received by CLIO minus fwat given by the coupler: regridding (Rcp) and the rho0 conversion (O69)
+    FW - Fa   fwat received by CLIO minus fwat given by the coupler: regridding (Rcp); with ocean files written before
+              wiso:3b:0023 also -2.9 % of the net flux (ocean terms in rho0-volumes, not mass; O69)
     res       dT - (SN + LC) - (FW - Fa): the non-conservation left in the three components together.
 The atmosphere and land budgets close to ~1e-13 of their inventories (their R terms); res should be small against
 SN + LC.
