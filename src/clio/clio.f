@@ -373,6 +373,7 @@ c~       dimension irn(imax,8), jrn(jmax,8)
       use wisoocn_mod, only: wisoocn_check     ! dmr&clo wiso:3b:0010
       use wisoocn_budget_mod, only: wob_end_step   ! dmr&clo wiso:3b:0013
       use wisoocn_snow_mod, only: ws_check         ! dmr&clo wiso:3b:0018
+      use wisoocn_snow_mod, only: wsb_mark, wsb_end_step, WM_OTH, WM_ADV   ! dmr&clo wiso:3b:0021
 #endif
 
 #if ( BRINES >= 1 )
@@ -442,7 +443,13 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
         call im_mark(0)                    ! dmr&clo wiso:3b:0004 sea-ice budget
         call icdyna
         call im_mark(1)                    ! dmr&clo wiso:3b:0005
+#if ( WISOOCN == 1 )
+        call wsb_mark(WM_OTH)              ! dmr&clo wiso:3b:0021 snow isotope budget
+#endif
         call icdadv(xjour)
+#if ( WISOOCN == 1 )
+        call wsb_mark(WM_ADV)              ! dmr&clo wiso:3b:0021
+#endif
         call im_mark(2)                    ! dmr&clo wiso:3b:0004
 
 !cfc    call cfc_flx(nn99)
@@ -482,6 +489,7 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
         call sb_end_step()                 ! dmr&clo wiso:3b:0002
 #if ( WISOOCN == 1 )
         call wob_end_step()                ! dmr&clo wiso:3b:0013 ocean isotope budget (monthly)
+        call wsb_end_step()                ! dmr&clo wiso:3b:0021 snow isotope budget (monthly)
 #endif
         do 250 nuclin=1,nclin
           call uve

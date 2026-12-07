@@ -51,6 +51,8 @@
       use para0_mod,   only: io_wiso0, ns_wiso   ! dmr&clo wiso:3b:0010, 0014
       use wisoocn_surf_mod, only: wo_fwat, wo_hnplbq, wo_sfw, wo_ssn, wo_slc
       use wisoocn_snow_mod, only: ws_r, wsrb, wsnb     ! dmr&clo wiso:3b:0019
+      use wisoocn_snow_mod, only: wsb_mark, wsb_flux, WM_CLIP,     ! dmr&clo wiso:3b:0021
+     &                            WM_P4, WM_THM
 #endif
       use para_mod,    only: nkb0
       use bloc0_mod,   only: phiss, phivs, scs, frapsav, scal, is1, is2, tms
@@ -286,6 +288,9 @@
 !age      ageg(i,j)  = (1.0-zindg)*ageg(i,j)+zindg*dtj
  30      continue
  40   continue
+#if ( WISOOCN == 1 )
+      call wsb_mark(WM_CLIP)                       ! dmr&clo wiso:3b:0021 thin snow removed
+#endif
 !
 !
 !--division by the number of thermodynamic steps
@@ -357,6 +362,9 @@
  200     continue
  210  continue
       call im_mark(3)                              ! dmr&clo wiso:3b:0004 sea-ice budget: particular cases done
+#if ( WISOOCN == 1 )
+      call wsb_mark(WM_P4)                         ! dmr&clo wiso:3b:0021 section 4
+#endif
 !
 !
 
@@ -544,6 +552,9 @@
       call scater(nbpb,fleg,npb,fleb)
 !
 280   continue
+#if ( WISOOCN == 1 )
+      call wsb_mark(WM_THM)                        ! dmr&clo wiso:3b:0021 fontbc (before the albq + 2 trick)
+#endif
 !
 !--5.5. Up-date sea ice thickness.
 !---------------------------------
@@ -934,6 +945,10 @@
               wo_b = -(wo_rsn - 1.0)*zhnpbq(i,j)*(1.-ain(i,j))*rhon
      &               -(ws_r(i,j,nwo) - 1.0)*dmnbq(i,j)
               wo_c = (wo_rs - 1.0)*(-fevabq(i,j)*albq(i,j)*ddtb + frapsav(i,j)*dzsdts*rho0*ddtb)
+              call wsb_flux(i, j, nwo,                     ! dmr&clo wiso:3b:0021 the terms of wo_b
+     &             (wo_rsn - 1.0)*zhnpbq(i,j)*(1.-ain(i,j))*rhon,
+     &             (ws_r(i,j,nwo) - 1.0)*dmnbq(i,j),
+     &             zhnpbq(i,j)*(1.-ain(i,j))*rhon, dmnbq(i,j))
               phiss(i,j,ns) = -(DUM + (wo_a + wo_b + wo_c)/rho0)*unsdz(ks2)
               wo_sfw(i,j,nwo) = wo_a
               wo_ssn(i,j,nwo) = wo_b
