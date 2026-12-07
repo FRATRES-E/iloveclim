@@ -223,7 +223,7 @@
         real(dblp)             :: d18o_ocn_init    =   0.0_dblp      !< permil
         real(dblp)             :: dexc_ocn_init    =   0.0_dblp      !< permil
         real(dblp)             :: o17exc_ocn_init  =   0.0_dblp      !< per meg
-        character(len=str_len) :: ocn_init_file    = 'startdata/wisoocn_init.nc'
+        character(len=str_len) :: ocn_init_file    = 'inputdata/wisoocn/wisoocn_init.nc'
         logical                :: ocn_restart_read = .false.
         character(len=str_len) :: ocn_restart_file = 'startdata/wisoocn_restart.nc'
 

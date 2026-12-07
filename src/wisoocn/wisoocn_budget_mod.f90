@@ -67,6 +67,8 @@
 !
 !      REFERENCES: ROADMAP D73, 3b:0002 (clio_saltbud_mod), 3b:0013.
 !
+!      LOCATION: src/wisoocn, component wisoocn (activated_by WISOOCN), moved from src/clio in wiso:3b:0024.
+!
 !      AUTHORS: dmr&clo
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 

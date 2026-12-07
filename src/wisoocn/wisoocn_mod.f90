@@ -63,6 +63,8 @@
 !
 !      REFERENCES: ROADMAP D4, D48, D65, D73; Roche (2013, GMD 6, 1481-1491) for the legacy scheme.
 !
+!      LOCATION: src/wisoocn, component wisoocn (activated_by WISOOCN), moved from src/clio in wiso:3b:0024.
+!
 !      AUTHORS: dmr&clo
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 

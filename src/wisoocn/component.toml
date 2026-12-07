@@ -1,0 +1,32 @@
+# =============================================================================
+# Descripteur de composante : WISOOCN (isotopes de l'eau dans l'océan CLIO)
+# =============================================================================
+# Composante optionnelle, activée par le drapeau WISOOCN de choixcomposantes.h
+# (wiso:3b:0024 ; sources déplacées de src/clio). WISOOCN = 1 exige WISO = 1
+# (arrêt à la compilation) : les modules lisent &wisoocn_nml par iso_nml_mod
+# (src/isoatm). Tout le code est sous #if ( WISOOCN == 1 ), comme chaque
+# "use wisoocn_*" de CLIO et du coupleur : sans la composante, CLIO compile.
+# Purement déclarative : sources + une donnée. Aucun hook.
+# =============================================================================
+
+[wisoocn]
+description  = "Water isotopes for the CLIO ocean and the snow on sea ice"
+activated_by = "WISOOCN"     # flag de choixcomposantes.h
+
+# Répertoires créés par setup_directory ; redéclarés ici pour l'autonomie du
+# descripteur (idempotent : mkdir -p ne nuit pas s'ils existent déjà).
+run_dirs = [
+  "inputdata/wisoocn",
+]
+
+# Sources : raccourci répertoire => toutes les sources Fortran usuelles de src/wisoocn
+sources = ["src/wisoocn"]
+
+# --- Données strictes -------------------------------------------------------
+# Départ à froid 'file' des isotopes de l'océan (ocn_init_mode = 'file'), comme
+# wisolbm_init.nc pour la terre ; posé dans inputdata/isoatm (ocn_init_file).
+# Strict : doit exister avec WISOOCN = 1, même avec ocn_init_mode = 'uniform'.
+[[wisoocn.data]]
+from  = "${emic_dir}/inputs/wisoocn"
+to    = "inputdata/wisoocn"
+files = ["wisoocn_init.nc"]
