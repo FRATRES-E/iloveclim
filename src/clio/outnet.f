@@ -46,6 +46,10 @@
 !! START_OF_USE_SECTION
 
       use const_mod
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022
+      use wisoocn_out_mod, only: woo_accum, woo_write
+#endif
 
 
 #if (CALVFLUX > 0 )
@@ -919,6 +923,9 @@ c~       common /streamflu/ uuu,vvv
 !         do j=2,jmax-1
 !           do i=2,imax-1
 !DFG end
+#if ( WISOOCN == 1 )
+        call woo_accum()                       ! dmr&clo wiso:3b:0022
+#endif
         do k=1,kmax
           do j=1,jmax
             do i=1,imax
@@ -1618,6 +1625,11 @@ c~       common /streamflu/ uuu,vvv
 !
 ! dump of 3d monthly means
 !
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 isotopes: fields 32-38 (IDs icdfMvars(33:39)); sums reset
+            call woo_write('m', lcdfmon, ncidm, iMtimrec, lmcdf(32:38),
+     &                     icdfMvars(33:39), spval)
+#endif
             if (lcdfmon) then
               if (lmmtemp) then
                 status=write_3d(ncidm,IMtemp,tmm,kmax  ,iMtimrec)
@@ -2783,6 +2795,11 @@ c~       common /streamflu/ uuu,vvv
 !
 ! netcdf output of 3d annual means
 !
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 isotopes: fields 32-38 (IDs icdfAvars(33:39)); sums reset
+          call woo_write('a', lcdfann, ncida, iAtimrec, lacdf(32:38),
+     &                   icdfAvars(33:39), spval)
+#endif
 #define debuggy 0
           if (lcdfann) then
             if (lamtemp) then
@@ -3237,6 +3254,24 @@ c~       common /streamflu/ uuu,vvv
       integer recdim, idim, jdim, kdim,
      &                        idimp1, jdimp1, kdimp1
       integer DimIDs(17), dims(4), start(3), count(3)
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 names, units, long names of fields 32-38
+      integer iwoo
+      character(len=8), parameter :: cwoo_n(7) = ['d18o_ocn',
+     &  'dd_ocn  ', 'dexc_ocn', 'e17_ocn ', 'd18o_sni', 'dexc_sni',
+     &  'e17_sni ']
+      character(len=8), parameter :: cwoo_u(7) = ['permil  ',
+     &  'permil  ', 'permil  ', 'per meg ', 'permil  ', 'permil  ',
+     &  'per meg ']
+      character(len=40), parameter :: cwoo_l(7) = [
+     &  'averaged ocean d18O (VSMOW)             ',
+     &  'averaged ocean dD (VSMOW)               ',
+     &  'averaged ocean d-excess                 ',
+     &  'averaged ocean 17O-excess               ',
+     &  'snow on sea ice d18O, snow-mass weighted',
+     &  'snow on sea ice d-excess, mass weighted ',
+     &  'snow on sea ice 17O-excess, mass weight.']
+#endif
 !
       dimension rmisc(max(imax,jmax,kmax))
       character*14 cbasins(4)
@@ -3733,6 +3768,23 @@ c~       common /streamflu/ uuu,vvv
 !        status=nf_put_att_text(ncid,IDsalt,'coordinates',21,
 !     &                         'tlon tlat tdepth time')
       endif
+#if ( WISOOCN == 1 )
+!
+! dmr&clo wiso:3b:0022 ocean isotopes, 3D (fields 32-35, wisoocn_out_mod)
+!
+      do iwoo=1,4
+        if (lvcdf(31+iwoo)) then
+          status=nf_def_var(ncid,trim(cwoo_n(iwoo)),NF_DOUBLE,4,dims,
+     &                      icdfNvars(32+iwoo))
+          status=nf_put_att_text(ncid,icdfNvars(32+iwoo),'units',
+     &           len_trim(cwoo_u(iwoo)),trim(cwoo_u(iwoo)))
+          status=nf_put_att_text(ncid,icdfNvars(32+iwoo),'long_name',
+     &           len_trim(cwoo_l(iwoo)),trim(cwoo_l(iwoo)))
+          status=nf_put_att_double(ncid,icdfNvars(32+iwoo),
+     &                           'missing_value',NF_DOUBLE,1,spval)
+        endif
+      enddo
+#endif
 
 #if ( OCYCC == 1 )
 !
@@ -4441,6 +4493,23 @@ c~       common /streamflu/ uuu,vvv
 !        status=nf_put_att_text(ncid,IDhsn,'coordinates',14,
 !     &                         'tlon tlat time')
       endif
+#if ( WISOOCN == 1 )
+!
+! dmr&clo wiso:3b:0022 snow-on-ice isotopes, 2D (fields 36-38, wisoocn_out_mod)
+!
+      do iwoo=5,7
+        if (lvcdf(31+iwoo)) then
+          status=nf_def_var(ncid,trim(cwoo_n(iwoo)),NF_DOUBLE,3,dims,
+     &                      icdfNvars(32+iwoo))
+          status=nf_put_att_text(ncid,icdfNvars(32+iwoo),'units',
+     &           len_trim(cwoo_u(iwoo)),trim(cwoo_u(iwoo)))
+          status=nf_put_att_text(ncid,icdfNvars(32+iwoo),'long_name',
+     &           len_trim(cwoo_l(iwoo)),trim(cwoo_l(iwoo)))
+          status=nf_put_att_double(ncid,icdfNvars(32+iwoo),
+     &                           'missing_value',NF_DOUBLE,1,spval)
+        endif
+      enddo
+#endif
 !
       if (lncsnow) then
         status=nf_def_var(ncid,'snow',NF_DOUBLE,3,dims,IDsnow)

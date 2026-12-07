@@ -1,11 +1,11 @@
 # lcdfmon: switch for monthly mean netcdf dumps; maxmrecs: maximum number of time records in one file
  .F. 120
 # lmcdf -         |--05               |--10               |--15               |--20               |--25               |--30               |--35               |--40           |--44
- .T. .T. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F.
+ .T. .T. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F.
 # lcdfann: switch for annual mean netcdf dumps; maxarecs: maximum number of time records in one file 
  .T. 100
 # lacdf -         |--05               |--10               |--15               |--20               |--25               |--30               |--35               |--40           |--44
- .T. .T. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F.
+ .T. .T. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .F. .T. .F. .T. .F. .T. .T. .F.
 #
 # l[m,a]cdf is an array of switches in the following order:
 #
@@ -40,6 +40,13 @@
  29 lncmst   meridional salt transport [Sv*PSU]
  30 lncfice  2d FICE [UNIT]
  31 lncfdist  2d iceberg distribution [nr/year]
+ 32 lncwo18   3d ocean d18O [permil VSMOW]            (WISOOCN = 1, wiso:3b:0022)
+ 33 lncwodd   3d ocean dD [permil VSMOW]
+ 34 lncwodx   3d ocean d-excess [permil]
+ 35 lncwoe17  3d ocean 17O-excess [per meg]
+ 36 lncws18   2d snow on sea ice d18O [permil], snow-mass weighted
+ 37 lncwsdx   2d snow on sea ice d-excess [permil]
+ 38 lncwse17  2d snow on sea ice 17O-excess [per meg]
 #
 # 27-29 are evaluated for the World Ocean and Indian, Pacific and Atlantic/Arctic 
 # sectors.

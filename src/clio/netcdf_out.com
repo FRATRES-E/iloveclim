@@ -16,6 +16,8 @@
       parameter (ldim=32)
 #elif ( OCYCC == 1 && PATH == 0 && OOISO == 1 )
       parameter (ldim=48)
+#elif ( OCYCC == 0 && WISOOCN == 1 )
+      parameter (ldim=38)
 #else
       parameter (ldim=31)
 #endif
@@ -149,6 +151,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IDoutFWF,   ! /* #32 or #52 # or 46*/
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IDwo18,    ! /* #32 */
+     &  IDwodd,    ! /* #33 */
+     &  IDwodx,    ! /* #34 */
+     &  IDwoe17,   ! /* #35 */
+     &  IDws18,    ! /* #36 */
+     &  IDwsdx,    ! /* #37 */
+     &  IDwse17,   ! /* #38 */
+#endif
      &  itimrec
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
@@ -239,6 +251,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IMoutFWF,   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IMwo18,    ! /* #32 */
+     &  IMwodd,    ! /* #33 */
+     &  IMwodx,    ! /* #34 */
+     &  IMwoe17,   ! /* #35 */
+     &  IMws18,    ! /* #36 */
+     &  IMwsdx,    ! /* #37 */
+     &  IMwse17,   ! /* #38 */
+#endif
      &  iMtimrec
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
@@ -328,6 +350,16 @@
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IAoutFWF,   ! /* #32 or #52 */
+#endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IAwo18,    ! /* #32 */
+     &  IAwodd,    ! /* #33 */
+     &  IAwodx,    ! /* #34 */
+     &  IAwoe17,   ! /* #35 */
+     &  IAws18,    ! /* #36 */
+     &  IAwsdx,    ! /* #37 */
+     &  IAwse17,   ! /* #38 */
 #endif
      &  iAtimrec
 
@@ -450,6 +482,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IDoutFWF,   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IDwo18,    ! /* #32 */
+     &  IDwodd,    ! /* #33 */
+     &  IDwodx,    ! /* #34 */
+     &  IDwoe17,   ! /* #35 */
+     &  IDws18,    ! /* #36 */
+     &  IDwsdx,    ! /* #37 */
+     &  IDwse17,   ! /* #38 */
+#endif
      &  itimrec
 ! dmr --- Ditto for monthly variable IDs (icdfMvars)
      & ,
@@ -531,6 +573,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IMoutFWF,   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IMwo18,    ! /* #32 */
+     &  IMwodd,    ! /* #33 */
+     &  IMwodx,    ! /* #34 */
+     &  IMwoe17,   ! /* #35 */
+     &  IMws18,    ! /* #36 */
+     &  IMwsdx,    ! /* #37 */
+     &  IMwse17,   ! /* #38 */
+#endif
      &  iMtimrec
 ! dmr --- Ditto for annual variable IDs (icdfAvars)
      & ,
@@ -611,6 +663,16 @@
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  IAoutFWF,   ! /* #32 or #52 */
+#endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  IAwo18,    ! /* #32 */
+     &  IAwodd,    ! /* #33 */
+     &  IAwodx,    ! /* #34 */
+     &  IAwoe17,   ! /* #35 */
+     &  IAws18,    ! /* #36 */
+     &  IAwsdx,    ! /* #37 */
+     &  IAwse17,   ! /* #38 */
 #endif
      &  iAtimrec
 ! dmr --- Leftovers for file IDs, monthly and annual
@@ -719,6 +781,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lncoutFWF   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  ,lncwo18    ! /* #32 */
+     &  ,lncwodd    ! /* #33 */
+     &  ,lncwodx    ! /* #34 */
+     &  ,lncwoe17   ! /* #35 */
+     &  ,lncws18    ! /* #36 */
+     &  ,lncwsdx    ! /* #37 */
+     &  ,lncwse17   ! /* #38 */
+#endif
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 ! dmr --- Switches for montlhy dumps or not
@@ -802,6 +874,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lmmoutFWF   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  ,lmmwo18    ! /* #32 */
+     &  ,lmmwodd    ! /* #33 */
+     &  ,lmmwodx    ! /* #34 */
+     &  ,lmmwoe17   ! /* #35 */
+     &  ,lmmws18    ! /* #36 */
+     &  ,lmmwsdx    ! /* #37 */
+     &  ,lmmwse17   ! /* #38 */
+#endif
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 ! dmr --- Switches for annualy dumps or not
@@ -883,6 +965,16 @@
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lamoutFWF   ! /* #32 or #52 */
+#endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  ,lamwo18    ! /* #32 */
+     &  ,lamwodd    ! /* #33 */
+     &  ,lamwodx    ! /* #34 */
+     &  ,lamwoe17   ! /* #35 */
+     &  ,lamws18    ! /* #36 */
+     &  ,lamwsdx    ! /* #37 */
+     &  ,lamwse17   ! /* #38 */
 #endif
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
@@ -966,6 +1058,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lncoutFWF   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  ,lncwo18    ! /* #32 */
+     &  ,lncwodd    ! /* #33 */
+     &  ,lncwodx    ! /* #34 */
+     &  ,lncwoe17   ! /* #35 */
+     &  ,lncws18    ! /* #36 */
+     &  ,lncwsdx    ! /* #37 */
+     &  ,lncwse17   ! /* #38 */
+#endif
 ! dmr --- Ditto for monthly switches
      & ,
      &  lmmtemp,    ! /* # 1 */
@@ -1045,6 +1147,16 @@
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  ,lmmoutFWF   ! /* #32 or #52 */
 #endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  ,lmmwo18    ! /* #32 */
+     &  ,lmmwodd    ! /* #33 */
+     &  ,lmmwodx    ! /* #34 */
+     &  ,lmmwoe17   ! /* #35 */
+     &  ,lmmws18    ! /* #36 */
+     &  ,lmmwsdx    ! /* #37 */
+     &  ,lmmwse17   ! /* #38 */
+#endif
 ! dmr --- Ditto for annual switches
      & ,
      &  lamtemp,    ! /* # 1 */
@@ -1123,6 +1235,16 @@
 #endif
 #if ( F_PALAEO_FWF == 1 || CONSEAU == 1 )
      &  lamoutFWF,  ! /* #32 or #52 */
+#endif
+#if ( WISOOCN == 1 )
+! dmr&clo wiso:3b:0022 ocean and snow-on-ice isotopes (wisoocn_out_mod)
+     &  lamwo18,    ! /* #32 */
+     &  lamwodd,    ! /* #33 */
+     &  lamwodx,    ! /* #34 */
+     &  lamwoe17,   ! /* #35 */
+     &  lamws18,    ! /* #36 */
+     &  lamwsdx,    ! /* #37 */
+     &  lamwse17,   ! /* #38 */
 #endif
 ! dmr --- Ditto for the little leftovers ...
      & lcdfmon,
