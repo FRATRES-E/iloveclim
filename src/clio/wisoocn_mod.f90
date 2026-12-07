@@ -55,6 +55,8 @@
 !!
 !!     Restart file: dimensions i, j, k (CLIO grid indices) and tracer (r16, r17, r18, r2h); variables ratio(i,j,k,tracer)
 !!     and, to report the pairing with the CLIO restart, salinity(i,j,k). The ratios are used whether paired or not.
+!!     Since wiso:3b:0020 (S3) also the snow on sea ice (wisoocn_snow_mod: snow_ratio, its moments, snow_thickness);
+!!     a restart without them is still read (snow at the ocean surface ratio).
 !!     Cold-start file ('file'): variables d18o (required), dexc, o17exc (permil, per meg; optional), each of shape
 !!     (i, j, k) in Fortran order as scal (netCDF order k, j, i); the namelist values where a variable is absent or a
 !!     value is missing (NaN, |value| > 1e10).
@@ -158,7 +160,11 @@
 
           call check_write(1 + int(tpstot/(360.0_dblp*86400.0_dblp)), 'start', .true.)
           call wob_start()                                   ! wiso:3b:0013 inventory at the start of the run
-          call ws_start(1 + int(tpstot/(360.0_dblp*86400.0_dblp)))   ! wiso:3b:0018 snow on sea ice (S1)
+          if (ocn_restart_read) then                         ! wiso:3b:0018 snow on sea ice (S1), restart (S3)
+            call ws_start(1 + int(tpstot/(360.0_dblp*86400.0_dblp)), trim(ocn_restart_file))
+          else
+            call ws_start(1 + int(tpstot/(360.0_dblp*86400.0_dblp)), '')
+          endif
 
 
         end subroutine wisoocn_init
@@ -172,6 +178,7 @@
           use ncio,        only: nc_create, nc_write_dim, nc_write, nc_write_attr
           use bloc0_mod,   only: scal
           use comemic_mod, only: iyear
+          use wisoocn_snow_mod, only: ws_restart_write
 
           character(len=*), intent(in) :: fname
 
@@ -189,6 +196,7 @@
                         long_name = 'salinity of the CLIO state (pairing check with res*.om)')
           call nc_write(fname, 'ratio', scal(:,:,:,io_r16:io_r2h), dim1 = 'i', dim2 = 'j', dim3 = 'k',                 &
                         dim4 = 'tracer', long_name = 'isotope ratios of the ocean')
+          call ws_restart_write(fname)                                       ! wiso:3b:0020 snow on sea ice (S3)
 
         end subroutine wisoocn_restart_write
 

@@ -42,11 +42,15 @@
 !!     gives the ocean the returned snow (dmnbq) at the snow ratio. The clip of thin snow and section 4.1 (snow to ice)
 !!     leave at the snow ratio (no ratio change; 4.1 does not occur in the S0 run). Sublimation and condensation of the
 !!     snow (zero in the S0 configuration) do not change the ratio.
-!!     Start: ws_r = the ocean surface ratio of the cell, moments = ratio * the snow's moments (wisoocn_init).
+!!     Start (wisoocn_init, ws_start): from the ocean isotope restart when it holds the snow state (wiso:3b:0020, S3:
+!!     variables snow_ratio, snow_mx, snow_my, snow_mxx, snow_myy, snow_mxy (i, j, tracer) and, to report the pairing
+!!     with the CLIO restart, snow_thickness (i, j) = hnbq); otherwise (cold start, or a restart written before
+!!     3b:0020) ws_r = the ocean surface ratio of the cell, moments = ratio * the snow's moments.
+!!     Restart: ws_restart_write(fname) adds these variables to the ocean isotope restart (wisoocn_restart_write).
 !!     Check: outputdata/globals/wisoocn_snowcheck.txt, yearly, per species, snow-mass weighted mean, minimum and maximum
 !!     of R - 1 (permil) over the cells with snow, and the snow mass.
 !
-!      REFERENCES: ROADMAP 3b, snow-on-ice isotope store (S0 run, 4 Dec 2026), D73.
+!      REFERENCES: ROADMAP 3b, snow-on-ice isotope store (S0 run, 4 Dec 2026; S1 to S3), D73.
 !
 !      AUTHORS: dmr&clo
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -62,7 +66,7 @@
 
         private
 
-        public :: ws_start, ws_check
+        public :: ws_start, ws_check, ws_restart_write
         public :: ws_r, ws_mx, ws_my, ws_mxx, ws_myy, ws_mxy, ws_dif_nfix, ws_dif_nlast
         public :: wsrb, wsnb
 
@@ -82,15 +86,22 @@
 ! dmr&clo   Start: the snow at the ocean surface ratio of its cell, moments in proportion to the snow's
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-        subroutine ws_start(iyear)
+        subroutine ws_start(iyear, fname)
 
           use bloc0_mod,  only: scal, ks2
           use para0_mod,  only: io_wiso0
           use moment_mod, only: sxn, syn, sxxn, syyn, sxyn
 
-          integer(ip), intent(in) :: iyear
+          integer(ip),      intent(in) :: iyear
+          character(len=*), intent(in) :: fname     !< ocean isotope restart read, or '' (cold start)
           integer(ip) :: n
 
+          if (len_trim(fname) > 0) then
+            if (ws_read(fname)) then
+              call check_write(iyear, 'start', .true.)
+              return
+            endif
+          endif
           do n = 1, ns_wiso
             ws_r(:,:,n)   = scal(:,:,ks2,io_wiso0+n)
             ws_mx(:,:,n)  = ws_r(:,:,n)*sxn(:,:)
@@ -103,6 +114,79 @@
           call check_write(iyear, 'start', .true.)
 
         end subroutine ws_start
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   Restart (wiso:3b:0020, S3): in the ocean isotope restart, which wisoocn_restart_write has created
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine ws_restart_write(fname)
+
+          use ncio,    only: nc_write
+          use ice_mod, only: hnbq
+
+          character(len=*), intent(in) :: fname
+
+          call nc_write(fname, 'snow_thickness', hnbq, dim1 = 'i', dim2 = 'j',                                        &
+                        long_name = 'snow thickness on sea ice hnbq of the CLIO state (pairing check with res*.om)')
+          call nc_write(fname, 'snow_ratio', ws_r, dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'isotope ratios of the snow on sea ice')
+          call nc_write(fname, 'snow_mx',  ws_mx,  dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'moment x of the species amounts of the snow on sea ice (Prather)')
+          call nc_write(fname, 'snow_my',  ws_my,  dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'moment y of the species amounts of the snow on sea ice (Prather)')
+          call nc_write(fname, 'snow_mxx', ws_mxx, dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'moment xx of the species amounts of the snow on sea ice (Prather)')
+          call nc_write(fname, 'snow_myy', ws_myy, dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'moment yy of the species amounts of the snow on sea ice (Prather)')
+          call nc_write(fname, 'snow_mxy', ws_mxy, dim1 = 'i', dim2 = 'j', dim3 = 'tracer',                           &
+                        long_name = 'moment xy of the species amounts of the snow on sea ice (Prather)')
+
+        end subroutine ws_restart_write
+
+        logical function ws_read(fname)       !< .false.: the file holds no snow state (restart written before 3b:0020)
+
+          use netcdf,  only: nf90_open, nf90_close, nf90_inq_varid, nf90_nowrite, nf90_noerr
+          use ncio,    only: nc_read
+          use ice_mod, only: hnbq
+
+          character(len=*), intent(in) :: fname
+
+          character(len=14), parameter :: VNAME(7) = ['snow_ratio    ', 'snow_mx       ', 'snow_my       ',            &
+                                                      'snow_mxx      ', 'snow_myy      ', 'snow_mxy      ',            &
+                                                      'snow_thickness']
+          real(dblp)  :: hn(imax, jmax)
+          integer     :: ncid, varid, n
+          logical     :: found
+
+          found = nf90_open(fname, nf90_nowrite, ncid) == nf90_noerr
+          if (found) then
+            do n = 1, size(VNAME)
+              found = found .and. nf90_inq_varid(ncid, trim(VNAME(n)), varid) == nf90_noerr
+            enddo
+            n = nf90_close(ncid)
+          endif
+          ws_read = found
+          if (.not. found) then
+            write(*,*) "wisoocn_init: ", trim(fname), " holds no snow-on-ice isotope state (written before",          &
+                       " wiso:3b:0020): snow at the ocean surface ratio of its cell"
+            return
+          endif
+
+          call nc_read(fname, 'snow_ratio', ws_r)
+          call nc_read(fname, 'snow_mx',    ws_mx)
+          call nc_read(fname, 'snow_my',    ws_my)
+          call nc_read(fname, 'snow_mxx',   ws_mxx)
+          call nc_read(fname, 'snow_myy',   ws_myy)
+          call nc_read(fname, 'snow_mxy',   ws_mxy)
+          call nc_read(fname, 'snow_thickness', hn)
+          if (all(hn == hnbq)) then
+            write(*,*) "wisoocn_init: snow-on-ice isotope state read, paired with the CLIO restart (exact restart)"
+          else
+            write(*,*) "wisoocn_init: snow-on-ice isotope state read, SNOW THICKNESS DIFFERS from the CLIO",          &
+                       " restart: ratios and moments of the file used as they are"
+          endif
+
+        end function ws_read
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   Yearly check
