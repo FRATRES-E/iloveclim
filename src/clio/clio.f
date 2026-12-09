@@ -538,7 +538,9 @@ c~       common /clio_control_fp/ dtsd2,yrsec,daysec,unsplt
 !         call iceb_out
 !#endif
 
-        if (mod(numit-nstart+1,nsav).eq.0 .or.(numit-nstart+1).eq.nlast)
+! dmr&clo restart timing: last step of the run is numit-nstart+1 = nitrun
+!   (was compared with nlast = numit at start + nitrun, true only at a cold start)
+        if (mod(numit-nstart+1,nsav).eq.0 .or.(numit-nstart+1).eq.nitrun)
      >   then
 ! APW ? -> dmr : what is the use of liftoff ?
 !        if (mod(numit-liftoff,nsav).eq.0) THEN

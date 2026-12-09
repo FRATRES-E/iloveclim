@@ -76,6 +76,8 @@
       use ipcc_output_mod, only: tmc0
 
       use newunit_clio_mod, only: clio3_out_id, mouchard_id
+! dmr&clo restart timing: run length and restart interval of the coupled run
+      use comemic_mod, only: nyears, nwrskip
 
 !! END_OF_USE_SECTION
 
@@ -246,6 +248,22 @@
 !- frequ. writing :
       read(run_param_id,*)
       read(run_param_id,*) nsav, ninfo, ntmoy !dmr ### ,ntout
+! dmr&clo restart timing: coupled to ECBilt, CLIO takes one step per day
+!   (360-day year) and its restart res*.om must be written in the years
+!   where emic_write_state collects it: the run length and the restart
+!   interval are those of the coupler (namelist tstepctl), not run.param
+      if (icoupl.ge.1) then
+        if (nitrun.ne.360*nyears .or. nsav.ne.360*nwrskip) then
+          write(clio3_out_id,'(A,2I10,A,2I10)')
+     &      ' defcst: run.param nitrun, nsav =', nitrun, nsav,
+     &      ' replaced by the coupler values', 360*nyears, 360*nwrskip
+          write(*,'(A,2I10,A,2I10)')
+     &      ' CLIO defcst: run.param nitrun, nsav =', nitrun, nsav,
+     &      ' replaced by the coupler values', 360*nyears, 360*nwrskip
+        endif
+        nitrun = 360*nyears
+        nsav   = 360*nwrskip
+      endif
 !- option for the sea-ice ...
 !       nwtest=0, WRITE OUTPUTS OF YEARS:
 !                              nw(..), 2*nw(..), ...

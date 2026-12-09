@@ -52,45 +52,27 @@
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 !      ROUTINE: ec_writestate
 !
-!>     @brief This subroutine / function is adding a wonderful knew unused functionality
+!>     @brief Writes the restart state of every component into restartdata/resYYYYYY every nwrskip years and at the end
 !
 !      DESCRIPTION:
 !
-!>     Here add the long_description of the module ...
-!!      more blablas ...
-!!      more blablas ...
+!>     Components with their own writer write directly into the directory; files that a component writes in the run
+!!     directory (CLIO res*.om and res_masks*.om, vegetation, iceberg, carbon, ice-sheet files) are moved or copied
+!!     there with checked shell commands (ws_move, ws_copy). CLIO writes its restart every nsav days, set to
+!!     360*nwrskip in coupled mode (defcst), so that its file exists in the years collected here.
 !
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
       function ec_writestate(ist,ndaytot) result(returnValue)
 
-#define IFORT_USAGE 0
-#define PGIFORTRAN 1
-
-      USE comatm,      only:
       use comemic_mod, only: iatm, nstpyear, iyear, nwrskip, nyears, irunlabel
-      use comunit,     only: iuo
 
 #if ( OCYCC == 1 && CLIO_OUT_NEWGEN == 1 )
-use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
+      use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 #endif
 
 #if ( MEDUSA == 1 )
       USE flux_from_sediments_mod, only : restart_flx_from_sediments
-#endif
-
-!dmr --- [DEPRECATED]#if ( VAMPER_KEY >= 1 )
-!dmr --- [DEPRECATED]      USE Params, ONLY: V_RESTART_FILE, V2_RESULTS_FILE, V_RESULTS_FILE
-!dmr --- [DEPRECATED]      USE Error
-!dmr --- [DEPRECATED]#endif
-
-#if ( IFORT_USAGE == 1 )
-
-!     dmr --- Ajout pour la creation de redemarrages en repertoires ...
-      USE IFPORT, ONLY : SYSTEMQQ, MAKEDIRQQ, IERRNO,
-     &     RENAMEFILEQQ, ENOENT
-!     dmr ---
-
 #endif
 
 #if ( PATH >= 1 )
@@ -101,7 +83,6 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
       use coral_mod, only: restart_coral
 #endif
 
-
 #if ( FROG_EXP > 0)
       use main_lib_FROG, only: WRITE_FROGRESTART
 #endif
@@ -109,7 +90,7 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
       use restart_cc_mod, only: restart_cc
 #endif
 
-      use newunit_mod, only: newunit_id, wisocpl_restart_id
+      use newunit_mod, only: newunit_id
       use ocean_coupling_mod, only: ocean_is_prescribed
       use landmodel_mod, only: ec_wrendland
       use ecbilt0_mod, only: ec_wrenddyn, ec_wrendphy
@@ -128,6 +109,7 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 !>    @param[in]  ndaytot
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
+       integer, intent(in)    :: ist, ndaytot
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr  Local variables ...
@@ -135,25 +117,20 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 
        logical                :: returnValue
 
-       CHARACTER(len=255) :: cwd
-       integer istep,ist, ndaytot
-       character*6 chf
-
-!     dmr ---
-       CHARACTER*300 ::  REPERTOIRE, COMMANDE, file_move, file_dest
-       INTEGER (KIND=4) :: ETAT
-       LOGICAL :: RESULT, existant, well_done
-       CHARACTER(len=256) :: the_file_name
-
-#if ( IFORT_USAGE == 0 )
-       integer :: resultat
+       integer                :: istep
+       character(len=6)       :: chf
+       character(len=300)     :: REPERTOIRE
+#if ( FROG_EXP > 0 )
+       logical                :: well_done
+       character(len=256)     :: the_file_name
 #endif
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 !       Main code of the function starts here
+!       dmr&clo restart timing: one shell mechanism (execute_command_line, Fortran 2008) through ws_run, ws_move and ws_copy,
+!               every command checked; a missing required file stops the run (the compiler-specific branches IFORT_USAGE /
+!               PGIFORTRAN are gone)
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-
 
 !dmr --- set timing ...
 
@@ -162,48 +139,16 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
       if (mod(istep,nstpyear).eq.0) then
          if (mod(iyear,nwrskip).eq.0.or.iyear.eq.nyears) then
 
-            write(chf,1) iyear+irunlabel
- 1          format(i6.6)
-
+            write(chf,'(i6.6)') iyear+irunlabel
 
 !dmr --- Location where we are putting this particular restart state
-            REPERTOIRE=''//'restartdata/'//'res'//chf
+            REPERTOIRE='restartdata/'//'res'//chf
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr   Let's create that directory if it does not exist
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-!dmr --- intel fortran version
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(DIRECTORY=TRIM(REPERTOIRE), EXIST=existant)
-
-            IF (.NOT. existant) THEN
-               RESULT = MAKEDIRQQ(TRIM(REPERTOIRE))
-               WRITE(*,*) 'Created ', TRIM(REPERTOIRE), RESULT
-            ENDIF
-
-#else
-
-!dmr --- pgi fortran version
-#if ( PGIFORTRAN == 1 )
-
-                call system('test -d '//TRIM(REPERTOIRE))
-                call system('mkdir '//TRIM(REPERTOIRE))
-
-!dmr --- gnu fortran version
-#else
-            call EXECUTE_COMMAND_LINE('test -d '//TRIM(REPERTOIRE), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-                call EXECUTE_COMMAND_LINE('mkdir '//TRIM(REPERTOIRE),wait=.TRUE., exitstat=resultat)
-                if (resultat .ne. 0) then
-                  WRITE(*,*) 'Problem in directory creation ', TRIM(REPERTOIRE), resultat
-                else
-                  WRITE(*,*) 'Created ', TRIM(REPERTOIRE), resultat
-                endif
-            endif
-#endif /* on PGI FORTRAN */
-#endif /* on IFORT_USAGE */
+            call ws_run('mkdir -p '//TRIM(REPERTOIRE))
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr  Write section: ATMOSPHERE
@@ -211,16 +156,14 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 
 !dmr --- Dynamics
 
-            open(newunit=newunit_id,file=''//TRIM(REPERTOIRE)//'/inatdyn'//chf//'.dat',form='unformatted')
+            open(newunit=newunit_id,file=TRIM(REPERTOIRE)//'/inatdyn'//chf//'.dat',form='unformatted')
             call ec_wrenddyn
             close(newunit_id)
 
-!dmr --- [DELETE] I do not think we need to call this twice?
 !BdB-02-2019 - I think you need this for restarting, it is inatphy
-             open(newunit=newunit_id,file=''//TRIM(REPERTOIRE)//'/inatphy'//chf//'.dat',form='unformatted')
-             call ec_wrendphy
-             close(newunit_id)
-
+            open(newunit=newunit_id,file=TRIM(REPERTOIRE)//'/inatphy'//chf//'.dat',form='unformatted')
+            call ec_wrendphy
+            close(newunit_id)
 
 ! dmr&clo   wiso:2c:0002 isotopologue restart of the atmosphere (netCDF, D34); read back with restart_read = .true. and
 !           restart_file in wisoatm.nml
@@ -234,7 +177,7 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 
 !dmr --- Land surface variables
 
-            open(newunit=newunit_id,file=''//TRIM(REPERTOIRE)//'/inland'//chf//'.dat',form='unformatted')
+            open(newunit=newunit_id,file=TRIM(REPERTOIRE)//'/inland'//chf//'.dat',form='unformatted')
             call ec_wrendland
             close(newunit_id)
 
@@ -249,114 +192,22 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
             call wisoocn_restart_write(TRIM(REPERTOIRE)//'/wisoocn_restart'//chf//'.nc')
 #endif
 
-
-
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr  Write section: COUPLER
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-!dmr--- For coupler variables
-            open(newunit=newunit_id ,file=''//TRIM(REPERTOIRE)//'/incoup'//chf//'.dat',form='unformatted')
-
-!dmr--- For water isotopes variables
-
+            open(newunit=newunit_id ,file=TRIM(REPERTOIRE)//'/incoup'//chf//'.dat',form='unformatted')
             call ec_wrendcoup
-
             close(newunit_id)
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-! dmr  Write section: ICEBERGS
+! dmr  Write section: ICEBERGS (files written by the iceberg model; not every configuration writes both)
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-!PB#if (CALVFLUX == 1 )
-!PB!mab: coupling GRISLI - ICEBERGS
-!PB         open(iuo+95,file=''//TRIM(REPERTOIRE)//'/mass_icb'//chf//'.dat',form='unformatted')
-!PB          call ec_wrendcalv
-!PB          close(iuo+95)
-!PB#endif
-
-!dmr --- intel fortran version
-
-#if ( IFORT_USAGE == 1 )
-!dmr [DEPRECATED]          if (flgicb) then
-#if ( ICEBERG_MODEL > 0 )
-
-            file_move='resicb.om'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-
-!PB            file_move='resvol.om'
-!PB            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-!PB            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-!PB            IF (existant) THEN
-!PB               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-!PB               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-!PB            ENDIF
-
-!dmr [DEPRECATED]         endif
-
-#endif
-!dmr --- pgi & gnu fortran version
-
-#else
-
-
-!dmr --- pgi fortran version
-
-#if ( PGIFORTRAN == 1 )
-!dmr [DEPRECATED]          if (flgicb) then
-#if ( ICEBERG_MODEL > 0 )
-            file_move='resicb.om'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-            call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-            file_move='resvol.om'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-            call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-!dmr [DEPRECATED]          endif
-#endif
-#else
 
 #if ( ICEBERG_MODEL > 0 )
-            write(*,*) "Attention partie de code non implentée !!"
-            read(*,*)
+            call ws_move('resicb.om', REPERTOIRE, .false.)
+            call ws_move('resvol.om', REPERTOIRE, .false.)
 #endif
-
-#endif
-#endif
-
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-! dmr  Write section: ICE SHEET CALVING [DEPRECATED?]
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-!PB#if (CALVFLUX >= 1 )
-!PB          open(iuo+95,file=''//TRIM(REPERTOIRE)//'/mass_calvgris'//chf//'.dat',form='unformatted')
-!PB          call ec_wrcalvgris
-!PB          close(iuo+95)
-
-!PB#endif
-
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-! dmr  Write section: ICE-SHEET / ICEBERG COUPLING [DEPRECATED?]
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-!afq, deprecated -- #if (WATGRISCONS == 1 )
-!afq, deprecated -- !PB          open(newunit=newunit_id
-!afq, deprecated --          open(iuo+95,file=''//TRIM(REPERTOIRE)//'/mass_grisrunECB'//chf//'.dat',form='unformatted')
-!afq, deprecated --           call ec_wrgrisrunECB
-!afq, deprecated --           close(iuo+95)
-!afq, deprecated -- #endif
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr  Write section: CLIO OCEAN MODEL
@@ -365,122 +216,12 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 !dmr --- replay or climatology: CLIO is not stepped, no CLIO restart to save (see ocean_coupling_mod)
             if (.not. ocean_is_prescribed()) then
 
-!dmr physical ocean variables: just need to move a file ...
+!dmr physical ocean variables and the masks of the run (written by CLIO in the same step, clio.f): required
+               call ws_move('res'//chf//'.om', REPERTOIRE, .true.)
+               call ws_move('res_masks'//chf//'.om', REPERTOIRE, .true.)
 
-            file_move='res'//chf//'.om'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-!dmr --- intel fortran version
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ELSE
-               WRITE(*,*) "I CANNOT MOVE FILE:", TRIM(file_move)
-               WRITE(*,*) "WHAT THE HELL IS GOING ON?"
-               WRITE(*,*) "I STOP DOING THIS STUPID BUSINESS ...."
-               STOP
-            ENDIF
-
-#else
-
-!dmr --- pgi fortran version
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-!dmr --- gnu fortran version
-
-#else
-
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
-
-#endif /* on PGI FORTRAN */
-#endif /* on IFORT_USAGE */
-
-!#if ( BATHY >= 1 )
-!nb by default
-!dmr Save the masks of current run for evolving bathy: just need to move a file ...
-            file_move='res_masks'//chf//'.om'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//trim(file_move)
-
-!dmr --- intel fortran version
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ELSE
-               WRITE(*,*) "I CANNOT MOVE FILE:", TRIM(file_move)
-               WRITE(*,*) "WHAT THE HELL IS GOING ON?"
-               WRITE(*,*) "I STOP DOING THIS STUPID BUSINESS ...."
-               STOP
-            ENDIF
-
-#else
-
-!dmr --- pgi fortran version
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-!dmr --- gnu fortran version
-
-#else
-
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
-
-#endif /* on PGI FORTRAN */
-#endif /* on IFORT_USAGE */
-!#endif /* on BATHY */
 !dmr --- file where the water conservation inbalance for CLIO is reported -- just a copy
-
-            COMMANDE='cp '//'correcw.dat '//TRIM(REPERTOIRE)//'/.'
-
-!dmr --- intel fortran version
-
-#if ( IFORT_USAGE == 1 )
-            WRITE(*,*) "test ", TRIM(COMMANDE)
-            ETAT = SYSTEMQQ(TRIM(COMMANDE))
-            WRITE(*,*) 'Resultat du cp : ', ETAT
-#else
-
-!dmr --- pgi fortran version
-
-#if ( PGIFORTRAN == 1 )
-
-            call system(TRIM(COMMANDE))
-
-#else
-
-!dmr --- gnu fortran version
-
-            call EXECUTE_COMMAND_LINE(TRIM(COMMANDE), wait=.TRUE.
-     &          , exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du cp : ', resultat
-            endif
-
-#endif /* on PGI FORTRAN */
-#endif /* on IFORT_USAGE */
-
-!dmr water isotopes in the CLIO ocean if any .... just need to copy the restart file
-
+               call ws_copy('correcw.dat', REPERTOIRE, .false.)
 
             endif ! ocean not prescribed
 
@@ -488,278 +229,129 @@ use WRTE_RESTART_IO_NC, only: WRTE_RESTART_OCYCC
 ! dmr  Write section: VECODE VEGETATION MODEL
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-!     MB  --- veget.init/.rest is created in veget.f
+!     MB  --- veget.init/.rest is created in veget.f (veget.rest only when kveget /= 0)
 
-            file_move='veget.init'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
-#if ( IFORT_USAGE == 1 )
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-!
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
-
-#endif
-!
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
-
-            file_move='veget.rest'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-!
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
-
-#endif
-!
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
+            call ws_move('veget.init', REPERTOIRE, .false.)
+            call ws_move('veget.rest', REPERTOIRE, .false.)
 
 !cnb write restart for total carbon in each reservoir
 #if ( CYCC == 2 )
-            CALL  restart_cc(0)
-
-            file_move='rest_cc.dat'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-#else
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
+            CALL restart_cc(0)
+            call ws_move('rest_cc.dat', REPERTOIRE, .true.)
 #endif
-
-#endif
-#endif
-!cnb end restart CC
 
 !cnb write restart for corals
 #if ( CORAL == 1 )
-            CALL  restart_coral(0)
-
-            file_move='rest_coral.dat'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-#else
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//"
-"//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
+            CALL restart_coral(0)
+            call ws_move('rest_coral.dat', REPERTOIRE, .true.)
 #endif
-
-#endif
-#endif
-!cnb end restart corals
-
 
 #if ( OCYCC == 1 )
-            CALL  restart_mb(0)
-
-            file_move='rest_mb.dat'
-            file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
+            CALL restart_mb(0)
 #if ( CLIO_OUT_NEWGEN == 1 )
             CALL WRTE_RESTART_OCYCC()
 #endif
-
-!tbd cnb write restart for total carbon in each reservoir
-!tbd             CALL  restart_cc(0)
-
-
-#if ( IFORT_USAGE == 1 )
-
-    INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-    IF (existant) THEN
-       RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-       WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-    ENDIF
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-#if ( PGIFORTRAN == 1 )
-
-  call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-  call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-    if ( resultat .ne. 0 ) then
-      WRITE(*,*) 'Resultat du mv : ', resultat
-    endif
-#endif
-!
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
+            call ws_move('rest_mb.dat', REPERTOIRE, .true.)
 #endif
 
 !cnb write restart sediments
 #if ( MEDUSA == 1 )
-    CALL restart_flx_from_sediments(0)
-
-    file_move='rest_sed.dat'
-    file_dest=''//TRIM(REPERTOIRE)//'/'//TRIM(file_move)
-
-#if ( IFORT_USAGE == 1 )
-
-            INQUIRE(FILE=TRIM(file_move), EXIST=existant)
-
-            IF (existant) THEN
-               RESULT = RENAMEFILEQQ(TRIM(file_move),TRIM(file_dest))
-               WRITE(*,*) 'Moved ', TRIM(file_move), RESULT
-            ENDIF
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-
-#if ( PGIFORTRAN == 1 )
-
-          call system("mv "//TRIM(file_move)//" "//TRIM(file_dest))
-
-#else
-          call EXECUTE_COMMAND_LINE("mv "//TRIM(file_move)//" "//TRIM(file_dest), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
+            CALL restart_flx_from_sediments(0)
+            call ws_move('rest_sed.dat', REPERTOIRE, .true.)
 #endif
-!
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
-#endif
-!cnb end sediments
 
+!dmr --- ice sheet restarts written by GRISLI (any number of *_grestart* files; none is not an error)
 #if ( ISM == 2 )
-            COMMANDE='mv -f '//'*_grestart* '//TRIM(REPERTOIRE)//'/.'
-#if ( IFORT_USAGE == 1 )
-            ETAT = SYSTEMQQ(TRIM(COMMANDE))
-            WRITE(*,*) 'Moved ISM: ', ETAT
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-!
-
-#if ( PGIFORTRAN == 1 )
-
-            call system(TRIM(COMMANDE))
-
-#else
-
-            call EXECUTE_COMMAND_LINE(TRIM(COMMANDE), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du mv : ', resultat
-            endif
-
-#endif
-!
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
+            call ws_run('set -e; for f in *_grestart*; do [ ! -e "$f" ] || mv -f "$f" '//TRIM(REPERTOIRE)//'/; done')
 #endif
 
 #if ( PATH >= 1 )
-          call path_write_rest()
-
-          COMMANDE='cp '//trim(restart_fnm)//' '//TRIM(REPERTOIRE)//'/.'
-
-#if ( IFORT_USAGE == 1 )
-            WRITE(*,*) "test ", TRIM(COMMANDE)
-            ETAT = SYSTEMQQ(TRIM(COMMANDE))
-            WRITE(*,*) 'Resultat du cp : ', ETAT
-#else
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-!
-#if ( PGIFORTRAN == 1 )
-
-            call system(TRIM(COMMANDE))
-
-#else
-            call EXECUTE_COMMAND_LINE(TRIM(COMMANDE), wait=.TRUE., exitstat=resultat)
-            if ( resultat .ne. 0 ) then
-              WRITE(*,*) 'Resultat du cp : ', resultat
-            endif
-
-#endif
-
-!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
-#endif
+            call path_write_rest()
+            call ws_copy(trim(restart_fnm), REPERTOIRE, .true.)
 #endif
 
 #if ( FROG_EXP > 0 )
             well_done = WRITE_FROGRESTART(0, filename=the_file_name)
-            COMMANDE='mv '//trim(the_file_name)//' '//TRIM(REPERTOIRE)//'/.'
-            call system(TRIM(COMMANDE))
+            call ws_move(trim(the_file_name), REPERTOIRE, .true.)
 #endif
-
-
 
          endif
       endif
-
 
       returnValue = .TRUE.
       return
 
       end function ec_writestate
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+!      ROUTINE: ws_run
+!
+!>     @brief Run one shell command and stop the model if it cannot be run or fails (dmr&clo restart timing)
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+      subroutine ws_run(command)
+
+       use, intrinsic :: iso_fortran_env, only: error_unit
+
+       character(len=*), intent(in) :: command
+
+       integer            :: estat, cstat
+       character(len=256) :: cmsg
+
+       estat = 0
+       cstat = 0
+       cmsg  = ''
+       call execute_command_line(command, wait=.true., exitstat=estat, cmdstat=cstat, cmdmsg=cmsg)
+       if (cstat /= 0 .or. estat /= 0) then
+          write(error_unit,'(A)') ' ec_writestate: restart command failed: '//trim(command)
+          write(error_unit,'(A,I0,A,I0,A)') '   exit status ', estat, ', command status ', cstat, ' '//trim(cmsg)
+          error stop 'ec_writestate: a restart command failed (see the message above)'
+       endif
+
+      end subroutine ws_run
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+!      ROUTINE: ws_move, ws_copy
+!
+!>     @brief Move (copy) a file of the run directory into the restart directory dir. A required file that is missing
+!!            stops the model; an optional one is noted on the standard output. (dmr&clo restart timing)
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+      subroutine ws_move(fname, dir, required)
+       character(len=*), intent(in) :: fname, dir
+       logical,          intent(in) :: required
+
+       if (ws_present(fname, dir, required)) call ws_run('mv -f '//trim(fname)//' '//trim(dir)//'/')
+
+      end subroutine ws_move
+
+      subroutine ws_copy(fname, dir, required)
+       character(len=*), intent(in) :: fname, dir
+       logical,          intent(in) :: required
+
+       if (ws_present(fname, dir, required)) call ws_run('cp -f '//trim(fname)//' '//trim(dir)//'/')
+
+      end subroutine ws_copy
+
+      logical function ws_present(fname, dir, required)
+
+       use, intrinsic :: iso_fortran_env, only: error_unit
+
+       character(len=*), intent(in) :: fname, dir
+       logical,          intent(in) :: required
+
+       inquire(file=trim(fname), exist=ws_present)
+       if (.not. ws_present) then
+          if (required) then
+             write(error_unit,'(A)') ' ec_writestate: required restart file '//trim(fname)//' is missing (for '      &
+                                     //trim(dir)//')'
+             error stop 'ec_writestate: a required restart file is missing (see the message above)'
+          else
+             write(*,'(A)') ' ec_writestate: note, no '//trim(fname)//' to save in '//trim(dir)
+          endif
+       endif
+
+      end function ws_present
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 !      End of the function here
