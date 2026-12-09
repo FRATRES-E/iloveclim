@@ -51,6 +51,7 @@ contains
 
       use ec_convec_mod, only: ec_convec_two
       use atmmois_mod, only: ec_moisture
+      use atm_watch_mod, only: atm_watch_step                           ! dmr&clo O71 debugging watch (off by default)
 
       implicit none
 
@@ -65,6 +66,7 @@ contains
 #endif
       call ec_atmout(istep)
       call ec_checks(istep)
+      call atm_watch_step(istep)                                          ! dmr&clo O71: atmwatch.nml, off without it
 
       if (iaphys.eq.1) then
 

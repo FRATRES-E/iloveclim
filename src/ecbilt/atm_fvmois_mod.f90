@@ -67,6 +67,7 @@
 
         public :: ADV_MODE_LEN, adv_mode, atm_fvmois_check_mode, atm_fvmois_init, atm_fvmois_is_on, atm_fvmois_step
         public :: atm_fvmois_ratio, atm_fvmois_density
+        public :: fvm_nsub_last                                            ! dmr&clo O71 atm_watch
 
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -93,6 +94,7 @@
         integer(ip),          save      :: fvm_nstep    = 0                !< steps since the last summary
         integer(ip),          save      :: fvm_nsub_sum = 0                !< sum of the substeps
         integer(ip),          save      :: fvm_nsub_max = 0                !< largest number of substeps
+        integer(ip),          save      :: fvm_nsub_last = 0               !< substeps of the last water step (atm_watch, O71)
         real(dblp),           save      :: fvm_dm_max   = 0.0_dblp         !< largest relative mass change
         real(dblp),           save      :: fvm_q_min    = huge(1.0_dblp)   !< smallest value after transport
         integer(ip),          save      :: fvm_nwarn    = 0                !< warnings written so far
@@ -200,6 +202,7 @@
           fvm_nstep    = fvm_nstep + 1
           fvm_nsub_sum = fvm_nsub_sum + nsub
           fvm_nsub_max = max(fvm_nsub_max, nsub)
+          fvm_nsub_last = nsub                                     ! dmr&clo O71 atm_watch
           fvm_dm_max   = max(fvm_dm_max, dm)
           fvm_q_min    = min(fvm_q_min, qmin)
 
