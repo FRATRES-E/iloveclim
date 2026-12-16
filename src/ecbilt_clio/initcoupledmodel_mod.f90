@@ -144,6 +144,7 @@
 
       use file_libs, ONLY: fileDescriptor, open_f, close_f
       use ocean_coupling_mod, only: ocean_coupling_read_nml
+      use land_coupling_mod,  only: land_coupling_read_nml       ! dmr&clo wiso:0e:0001
       use io_nc_mod, only: io_nc_read_ncmeta
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -258,6 +259,10 @@
 
 ! dmr --- optional group oceanctl: ocean boundary conditions for the atmosphere (coupled | record | replay)
       call ocean_coupling_read_nml(namelist_f%id)
+
+! dmr&clo --- wiso:0e:0001 optional group landctl: land surface state for the atmosphere (coupled | record | replay |
+!             climatology); after oceanctl (a prescribed land needs a prescribed ocean)
+      call land_coupling_read_nml(namelist_f%id)
 
 ! dmr&clo --- optional group ncmeta: global attributes (institution, author, source) of the netCDF files written by io_nc
       call io_nc_read_ncmeta(namelist_f%id)

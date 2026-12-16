@@ -42,6 +42,7 @@
 !!       ocean_coupling_read_nml(nml_unit) : read oceanctl from the open global namelist, check the configuration.
 !!       ocean_bndcon_update(ist)          : set the ocean / sea-ice surface state for day ist (0 = initialisation).
 !!       ocean_is_prescribed()             : .true. in replay and climatology (callers skip the ocean model and its files).
+!!       coupling_std_config()             : .true. with the standard flag headers (also used by land_coupling_mod, 0e).
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
       module ocean_coupling_mod
@@ -52,7 +53,7 @@
 
         private
 
-        public :: ocean_coupling_read_nml, ocean_bndcon_update, ocean_is_prescribed
+        public :: ocean_coupling_read_nml, ocean_bndcon_update, ocean_is_prescribed, coupling_std_config
 
 ! dmr&clo   Values of ocean_mode.
         character(len=*), parameter :: OCEAN_MODE_COUPLED = "coupled"   ! ocean model stepped, nothing saved
@@ -113,29 +114,7 @@
             stop 1
           end select
 
-          ! record / replay are restricted to the standard choixcomposantes.h, clio_switches.h, BC_switches.h and
-          ! additional_flags.h: any flag differing from its standard value aborts (strict on purpose, for now)
-          ! dmr&clo   wiso:2a:0001 WISO is allowed: atmospheric water isotopes do not touch the ocean -> atmosphere
-          !           interface (fixed surface ratios until ROADMAP step 3)
-          std_config = .true.
-#if ( VEGGIE != 0 || FAST_OUTPUT != 0 || CLM_INDICES != 0 || BIOM_GEN != 0 || FROG_EXP != 0 || CARAIB != 0 || \
-      CARAIB_FORC_W != 0 || HOURLY_RAD != 0 || OXYISO != 0 || D17ISO != 0 || WAXISO != 0 || VEG_LUH != 0 || \
-      IMSK != 1 || COMATM != 1 || ROUTEAU != 1 || EVAPTRS != 1 || EVAPSI != 1 || CLAQUIN != 0 || F_PALAEO != 0 || \
-      ICEBERG != 0 || \
-      WISOOCN != 0 || ISOBERG != 0 || ISM != 0 || \
-      SMB_TYP != 0 || CPLTYP != 0 || REFREEZING != 0 || DOWNSTS != 0 || DOWNSCALING != 0 || SHELFMELT != 0 || \
-      CALVFLUX != 0 || HEATFWF != 0 || CONSEAU != 0 || HEATCALV != 0 || CYCC != 0 || OCYCC != 0 || \
-      INTERACT_CYCC != 0 || OLDC14 != 0 || KC14 != 0 || KC14P != 0 || OXNITREUX != 0 || WINDINCC != 0 || \
-      WINDS_ERA5 != 0 || O2ATM != 0 || N2OATM != 0 || FROG_CARBON != 0 || MEDUSA != 0 || sediment_loopback != 0 || \
-      PATH != 0 || NEOD != 0 || BRINES != 0 || ARGON != 0 || OOISO != 0 || RAYLEIGH != 0 || IRON_LIMITATION != 0 || \
-      CORAL != 0 || COASTAL != 0 || CEMIS != 0 || REMIN != 0 || REMIN_CACO3 != 0 || ARAG != 0 || SILICA != 0 || \
-      BATHY != 0 || GEOTHERMAL != 0 || ABEL != 0 || PROGRESS != 0 || UNCORFLUX != 0 || APPLY_UNCORFWF != 0 || \
-      F_PALAEO_FWF != 0 || LGMSWITCH != 0 || FRAZER_ARCTIC != 0 || WRAP_EVOL != 0 || CLIO_OUT_NEWGEN != 0 || \
-      CTRL_FIRST_ITER != 0 || L_TEST != 3 || NIT_RAP != 0 || TIDEMIX != 0 || XSLOP != 1 || I_COUPL != 1 || \
-      forced_winds != 0 || NC_BERG != 0 || NC_IMSK != 0 || CFC != 0 || NUDGING != 0 || PERTATMOS != 0 || \
-      PERTOCEAN != 0 || LONG_SED_RUN != 0 || DOWN_T2M != 0 )
-          std_config = .false.
-#endif
+          std_config = coupling_std_config()
 
           if ((is_record .or. is_replay .or. is_clim) .and. .not. std_config) then
             write(*,*) "ocean_coupling: ocean_mode = ", trim(ocean_mode), " is only allowed for now with the standard"
@@ -203,6 +182,40 @@
 
           prescribed = is_replay .or. is_clim
         end function ocean_is_prescribed
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   wiso:0e:0001 the standard-flag check of record / replay / climatology, shared with the land (land_coupling_mod).
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        function coupling_std_config() result(std_config)
+
+          logical :: std_config
+
+          ! record / replay are restricted to the standard choixcomposantes.h, clio_switches.h, BC_switches.h and
+          ! additional_flags.h: any flag differing from its standard value aborts (strict on purpose, for now)
+          ! dmr&clo   wiso:2a:0001 WISO is allowed: atmospheric water isotopes do not touch the ocean -> atmosphere
+          !           interface (fixed surface ratios until ROADMAP step 3)
+          std_config = .true.
+#if ( VEGGIE != 0 || FAST_OUTPUT != 0 || CLM_INDICES != 0 || BIOM_GEN != 0 || FROG_EXP != 0 || CARAIB != 0 || \
+      CARAIB_FORC_W != 0 || HOURLY_RAD != 0 || OXYISO != 0 || D17ISO != 0 || WAXISO != 0 || VEG_LUH != 0 || \
+      IMSK != 1 || COMATM != 1 || ROUTEAU != 1 || EVAPTRS != 1 || EVAPSI != 1 || CLAQUIN != 0 || F_PALAEO != 0 || \
+      ICEBERG != 0 || \
+      WISOOCN != 0 || ISOBERG != 0 || ISM != 0 || \
+      SMB_TYP != 0 || CPLTYP != 0 || REFREEZING != 0 || DOWNSTS != 0 || DOWNSCALING != 0 || SHELFMELT != 0 || \
+      CALVFLUX != 0 || HEATFWF != 0 || CONSEAU != 0 || HEATCALV != 0 || CYCC != 0 || OCYCC != 0 || \
+      INTERACT_CYCC != 0 || OLDC14 != 0 || KC14 != 0 || KC14P != 0 || OXNITREUX != 0 || WINDINCC != 0 || \
+      WINDS_ERA5 != 0 || O2ATM != 0 || N2OATM != 0 || FROG_CARBON != 0 || MEDUSA != 0 || sediment_loopback != 0 || \
+      PATH != 0 || NEOD != 0 || BRINES != 0 || ARGON != 0 || OOISO != 0 || RAYLEIGH != 0 || IRON_LIMITATION != 0 || \
+      CORAL != 0 || COASTAL != 0 || CEMIS != 0 || REMIN != 0 || REMIN_CACO3 != 0 || ARAG != 0 || SILICA != 0 || \
+      BATHY != 0 || GEOTHERMAL != 0 || ABEL != 0 || PROGRESS != 0 || UNCORFLUX != 0 || APPLY_UNCORFWF != 0 || \
+      F_PALAEO_FWF != 0 || LGMSWITCH != 0 || FRAZER_ARCTIC != 0 || WRAP_EVOL != 0 || CLIO_OUT_NEWGEN != 0 || \
+      CTRL_FIRST_ITER != 0 || L_TEST != 3 || NIT_RAP != 0 || TIDEMIX != 0 || XSLOP != 1 || I_COUPL != 1 || \
+      forced_winds != 0 || NC_BERG != 0 || NC_IMSK != 0 || CFC != 0 || NUDGING != 0 || PERTATMOS != 0 || \
+      PERTOCEAN != 0 || LONG_SED_RUN != 0 || DOWN_T2M != 0 )
+          std_config = .false.
+#endif
+
+        end function coupling_std_config
 
       end module ocean_coupling_mod
 

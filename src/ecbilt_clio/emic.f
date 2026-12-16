@@ -194,6 +194,9 @@
 
       USE COUPL2OCEAN_COM, only: ec_co2oc
       use ocean_coupling_mod, only: ocean_bndcon_update, ocean_is_prescribed
+! dmr&clo wiso:0e:0001 land surface state: coupled, record, replay or climatology
+      use land_coupling_mod,  only: land_bndcon_update, land_is_prescribed,
+     &                              land_coupling_end_of_day, land_coupling_finish
 ! dmr&clo wiso:3b:0000 water inventory of the coupled system (diagnostics only)
       use cpl_wbudget_mod,    only: cpl_wb_start, cpl_wb_day
 
@@ -212,7 +215,7 @@ c~       use Carbon,          only: close_carbon_output
 #endif
 
 
-      use landmodel_mod, only: ec_la2co, ec_co2la, ec_lbm, ec_lae2co
+      use landmodel_mod, only: ec_co2la, ec_lbm, ec_lae2co
 c~      >                       , ec_sumfluxland
 
       use infodisplay_mod, only: write_em, write_im
@@ -586,16 +589,21 @@ cnb try to call first to have the date t update bathy
 !     ***     LAND >>
 !     mab: ilan=1
             do k=1,ilan
-               call ec_la2co
+! dmr&clo wiso:0e:0001 was ec_la2co; in replay / climatology the land
+!         state is read and the land model is not stepped (ilan = 1)
+               call land_bndcon_update((i-1)*iatm+j)
                call ec_fluxes(nld)
+               if (.not. land_is_prescribed()) then
                call ec_co2la
 
 !     *** integrate land
 
                call ec_lbm(i,j,k)
                call ec_lae2co
+               endif ! land not prescribed
                call ec_sumfluxland(k)
             enddo               ! boucle sur k, ilan
+            if (j.eq.iatm) call land_coupling_end_of_day()
 
 !     ***     << LAND
 
@@ -655,7 +663,8 @@ c~ #endif
 !     *** >> VEGETATION
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 
-          if (flgveg) then ! VECODE
+! dmr&clo wiso:0e:0001 no vegetation step with a prescribed land
+          if (flgveg .and. .not. land_is_prescribed()) then ! VECODE
 
             call veget(i,j,dtime,epss,get_PCO2_VEG(),fractn(1,1,nld),
      &         darea,tempsgn(1,1,nld))
@@ -971,6 +980,9 @@ c~ #endif /* LONG_SED_RUN*/
          result_function_call = ec_writestate(i,ntotday)
 
       enddo                     ! boucle sur i, 1=>ntotday
+
+! dmr&clo wiso:0e:0001 close the land record / replay files
+      call land_coupling_finish()
 
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 !     A partir d'ici la simulation est finie !!!

@@ -39,7 +39,8 @@
       use ocean_bndcon_mod, only: initseaalb
       use ocean_coupling_mod, only: ocean_bndcon_update
 
-      use landmodel_mod, only: ec_lae2co, ec_la2co
+      use landmodel_mod, only: ec_lae2co
+      use land_coupling_mod, only: land_bndcon_update   ! dmr&clo wiso:0e:0001
       use atmphys_mod, only: ec_fluxes
 
       implicit none
@@ -292,7 +293,7 @@ c~ #endif
 
       call ec_iniocbas
 
-      call ec_la2co
+      call land_bndcon_update(0)      ! dmr&clo wiso:0e:0001 was ec_la2co (coupled, record, replay, climatology)
       call ec_lae2co
       call initseaalb
       call ocean_bndcon_update(0)

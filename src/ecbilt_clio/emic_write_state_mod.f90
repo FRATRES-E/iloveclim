@@ -92,6 +92,7 @@
 
       use newunit_mod, only: newunit_id
       use ocean_coupling_mod, only: ocean_is_prescribed
+      use land_coupling_mod,  only: land_is_prescribed     ! dmr&clo wiso:0e:0001
       use landmodel_mod, only: ec_wrendland
       use ecbilt0_mod, only: ec_wrenddyn, ec_wrendphy
 #if ( WISO == 1 )
@@ -176,6 +177,8 @@
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
 !dmr --- Land surface variables
+!dmr&clo   wiso:0e:0001 replay or climatology: the land is not stepped, no land restart to save (see land_coupling_mod)
+            if (.not. land_is_prescribed()) then
 
             open(newunit=newunit_id,file=TRIM(REPERTOIRE)//'/inland'//chf//'.dat',form='unformatted')
             call ec_wrendland
@@ -186,6 +189,8 @@
 #if ( WISO == 1 )
             if (lbm_wiso) call wlr_write(TRIM(REPERTOIRE)//'/wisolbm_restart'//chf//'.nc')
 #endif
+
+            endif ! land not prescribed
 ! dmr&clo   wiso:3b:0010 isotope restart of the ocean (netCDF, D73); read back with ocn_restart_read = .true. and
 !           ocn_restart_file in group wisoocn_nml of wisoatm.nml (the CLIO restart res*.om keeps T and S only)
 #if ( WISOOCN == 1 )
