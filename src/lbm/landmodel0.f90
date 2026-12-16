@@ -1076,51 +1076,74 @@
       SUBROUTINE ec_la2co
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! *** communicate land data to coupler
+! dmr&clo   wiso:0e:0000 split into the gather (land -> lnd_bndcon, below) and the apply (lnd_bndcon -> coupler,
+!           land_bndcon_mod), as ec_oc2co in step 0a: lnd_bndcon is the land state recorded and replayed in step 0e (D76)
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-
-      use comcoup_mod
-      use comsurf_mod
+      use land_bndcon_mod, only: land_bndcon_apply
 
 #if ( DOWNSTS == 1 )
+      use comsurf_mod,       only: nld
       use vertDownsc_mod,    only: tland_d, tsurfn_d
 #endif
+
+      implicit none
+
+      call ec_la2co_gather()
+
+#if ( DOWNSTS == 1 )
+      tsurfn_d(:,:,nld,:) = tland_d(:,:,:)
+#endif
+
+      call land_bndcon_apply()
+
+      end
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+      SUBROUTINE ec_la2co_gather
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! *** land state for the atmosphere on the coupler side (lnd_bndcon); wiso:0e:0000, formerly the body of ec_la2co
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+      use land_bndcon_mod, only: lnd_bndcon, lnd_bndcon_wiso, LBNDCON_TLAND, LBNDCON_ALB, LBNDCON_BMOISM,             &
+                                 lbnd_bmoisg, lbnd_dsnow
 
       use comatm, only: nlat, nlon, iwater
       use comland_mod, only: alblbm, tland, bmoisg, bmoism, dsnow
 #if ( WISO == 1 )
-      use comatm, only: iwat16, nwisos
+      use comatm, only: nwisos
       use comland_mod, only: lbm_wiso
 #endif
-
 
       implicit none
 
       integer i,j
+#if ( WISO == 1 )
+      integer k
+#endif
 
       do j=1,nlon
         do i=1,nlat
-          albesn(i,j,nld)=alblbm(i,j)
-
-          tsurfn(i,j,nld)=tland(i,j)
-
-#if ( DOWNSTS == 1 )
-          tsurfn_d(i,j,nld,:) = tland_d(i,j,:)
-#endif
-
-          abmoisg(i,j,iwater)= bmoisg(i,j,iwater)
-          abmoism(i,j)       = bmoism(i,j)
-          adsnow(i,j,iwater) = dsnow(i,j,iwater)
-#if ( WISO == 1 )
-! dmr&clo   wiso:3a:0002 isotopes of the stores, for the composition of the land evaporation (land_iso_mode = 'bucket')
-          if (lbm_wiso) then
-            abmoisg(i,j,iwat16:nwisos) = bmoisg(i,j,iwat16:nwisos)
-            adsnow(i,j,iwat16:nwisos)  = dsnow(i,j,iwat16:nwisos)
-          endif
-#endif
-!~ #endif
+          lnd_bndcon(i,j,LBNDCON_ALB)           = alblbm(i,j)
+          lnd_bndcon(i,j,LBNDCON_TLAND)         = tland(i,j)
+          lnd_bndcon(i,j,lbnd_bmoisg(iwater))   = bmoisg(i,j,iwater)
+          lnd_bndcon(i,j,LBNDCON_BMOISM)        = bmoism(i,j)
+          lnd_bndcon(i,j,lbnd_dsnow(iwater))    = dsnow(i,j,iwater)
         enddo
       enddo
+
+      lnd_bndcon_wiso = .false.
+#if ( WISO == 1 )
+! dmr&clo   wiso:3a:0002 isotopes of the stores, for the composition of the land evaporation (land_iso_mode = 'bucket')
+      if (lbm_wiso) then
+        lnd_bndcon_wiso = .true.
+        do k = iwater+1, nwisos
+          lnd_bndcon(:,:,lbnd_bmoisg(k)) = bmoisg(:,:,k)
+          lnd_bndcon(:,:,lbnd_dsnow(k))  = dsnow(:,:,k)
+        enddo
+      endif
+#endif
+
       end
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
