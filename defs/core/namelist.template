@@ -17,6 +17,7 @@ $landctl
 land_mode        = 'coupled'
 land_bndcon_path = 'outputdata/coupler/'
 land_bndcon_file = ''
+land_replay_fluxes = .false.
 $end
 $ncmeta
 institution = '@NC_INSTITUTION@'

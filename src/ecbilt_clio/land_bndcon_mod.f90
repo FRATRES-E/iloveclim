@@ -48,7 +48,14 @@
 !!       land_bndcon_read_clim(kstep, nstpyear, fname, wiso) : same from one file of nstpyear records, cycled by the
 !!                                                        step of the year (climatology).
 !!       land_bndcon_sync()   : flush the record file (end of each day); land_bndcon_close(): close the open files.
+!!       land_bndflx_gather() : tile fluxes hfluxn, efluxn, evapn of nld -> lnd_bndflx (wiso:0e:0002, level L2).
+!!       land_bndflx_write(kstep, nstpyear) : write lnd_bndflx at the record of step kstep (after land_bndcon_write).
+!!       land_bndflx_apply()  : lnd_bndflx -> hfluxn(:,:,nld), efluxn(:,:,nld), evapn(:,:,nld,1:nwisos).
+!!       The reads fill lnd_bndflx too when their optional argument fluxes is .true. (same record as the state).
 !!
+!!     Fluxes (wiso:0e:0002): lnd_bndflx holds the land turbulent fluxes computed by ec_fluxes(nld) in a step (summed
+!!     into the coupler by ec_sumfluxland, used by the atmosphere in the next step): sensible and latent heat, then the
+!!     evaporation of every water species. With WISO = 1 all species are recorded (ec_fluxes always computes them).
 !>     Files (wiso:0e:0001): one netCDF file per model year, <path>land_bndcon_<year>.nc (year as i6.6, "m" prefix if
 !!     negative), record = atmospheric step of the year (1..nstpyear, nstpyear = 360*iatm) of the land state seen by
 !!     the atmosphere in that step, fields stored exactly as double, layout (lon, lat, time), CF-1.8 metadata. kstep
@@ -56,7 +63,8 @@
 !!     labelled irunlabel is kstep = irunlabel*nstpyear + (ist-1)*iatm + jst-1; time value = kstep/iatm in "days
 !!     since 1600-01-01 00:00:00" (360_day), the start of the step. Variables: tland, alblbm, bmoism, bmoisg, dsnow,
 !!     and with the isotope species (WISO = 1 and land_iso_mode = 'bucket') bmoisg_<s>, dsnow_<s>, s = w16, w17, w18,
-!!     w2h. The file is created through io_nc (global attributes, lon/lat axes, D13, D19); the records are written and
+!!     w2h; since wiso:0e:0002 also hfluxn, efluxn, evapn (and evapn_<s> with WISO = 1), the fluxes computed in the
+!!     same step (records without them serve level L1 only). The file is created through io_nc (global attributes, lon/lat axes, D13, D19); the records are written and
 !!     read with netCDF calls on a file kept open for the year (a step-wise record through ncio, which opens and
 !!     closes the file at each call, costs ~3 ms per field and step, i.e. 30 to 120 s per model year). Classic format.
 !!     kstep is a default integer: |irunlabel| below about 990 000 years with iatm = 6.
@@ -75,6 +83,8 @@
         public :: N_LND_BNDCON, LBNDCON_TLAND, LBNDCON_ALB, LBNDCON_BMOISM
         public :: lbnd_bmoisg, lbnd_dsnow, land_bndcon_apply
         public :: land_bndcon_write, land_bndcon_read, land_bndcon_read_clim, land_bndcon_sync, land_bndcon_close
+        public :: lnd_bndflx, N_LND_BNDFLX, LBNDFLX_HFLUX, LBNDFLX_EFLUX, lbnd_evap
+        public :: land_bndflx_gather, land_bndflx_write, land_bndflx_apply
 
 ! dmr&clo   Fields of lnd_bndcon (third index): three single fields, then soil water and snow per water species.
         integer(ip), parameter :: LBNDCON_TLAND  = 1                  ! land surface temperature        [K]
@@ -85,6 +95,16 @@
 
 ! dmr&clo   The land state on the atmospheric grid, as gathered from the land model (or, from 0e:0001, replayed).
         real(dblp), dimension(nlat,nlon,N_LND_BNDCON) :: lnd_bndcon
+
+! dmr&clo   wiso:0e:0002 the land turbulent fluxes of a step (third index): sensible, latent, evaporation per species.
+        integer(ip), parameter :: LBNDFLX_HFLUX = 1                   ! sensible heat flux, upward      [W m-2]
+        integer(ip), parameter :: LBNDFLX_EFLUX = 2                   ! latent heat flux, upward        [W m-2]
+        integer(ip), parameter :: LBNDFLX_NFIX  = 2
+        integer(ip), parameter :: N_LND_BNDFLX  = LBNDFLX_NFIX + nwisos     ! + evaporation [m s-1] of each species
+        real(dblp), dimension(nlat,nlon,N_LND_BNDFLX) :: lnd_bndflx
+
+! dmr&clo   Variables of the files: state fields 1..N_LND_BNDCON, then flux fields (global index g = N_LND_BNDCON + f).
+        integer(ip), parameter :: N_LBND_VARS = N_LND_BNDCON + N_LND_BNDFLX
 
 ! dmr&clo   .true. when the isotope species of soil water and snow are filled (land_iso_mode = 'bucket').
         logical :: lnd_bndcon_wiso = .false.
@@ -100,7 +120,8 @@
         character(len=str_len), save :: wr_fname = "", rd_fname = ""
         integer(ip),            save :: wr_year = -huge(1_ip)
         integer(ip),            save :: rd_nrec = 0
-        integer(ip),            save :: wr_varid(N_LND_BNDCON) = -1, rd_varid(N_LND_BNDCON) = -1, wr_timeid = -1
+        integer(ip),            save :: wr_varid(N_LBND_VARS) = -1, rd_varid(N_LBND_VARS) = -1, wr_timeid = -1
+        logical,                save :: rd_fluxes = .false.            ! the open read file was checked for the fluxes
 
       contains
 
@@ -119,6 +140,12 @@
           integer(ip)             :: idx
           idx = LBNDCON_NFIX + nwisos + k
         end function lbnd_dsnow
+
+        pure function lbnd_evap(k) result(idx)
+          integer(ip), intent(in) :: k     !< water species, 1..nwisos
+          integer(ip)             :: idx   !  index in lnd_bndflx
+          idx = LBNDFLX_NFIX + k
+        end function lbnd_evap
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   Set the land state seen by the atmosphere (formerly the body of ec_la2co).
@@ -150,6 +177,38 @@
           endif
 
         end subroutine land_bndcon_apply
+
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+! dmr&clo   wiso:0e:0002 land turbulent fluxes of the step (level L2): from and to the nld tile of the coupler.
+!-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
+
+        subroutine land_bndflx_gather()
+
+          use comsurf_mod, only: nld, hfluxn, efluxn, evapn
+
+          integer(ip) :: k
+
+          lnd_bndflx(:,:,LBNDFLX_HFLUX) = hfluxn(:,:,nld)
+          lnd_bndflx(:,:,LBNDFLX_EFLUX) = efluxn(:,:,nld)
+          do k = 1, nwisos
+            lnd_bndflx(:,:,lbnd_evap(k)) = evapn(:,:,nld,k)
+          enddo
+
+        end subroutine land_bndflx_gather
+
+        subroutine land_bndflx_apply()
+
+          use comsurf_mod, only: nld, hfluxn, efluxn, evapn
+
+          integer(ip) :: k
+
+          hfluxn(:,:,nld) = lnd_bndflx(:,:,LBNDFLX_HFLUX)
+          efluxn(:,:,nld) = lnd_bndflx(:,:,LBNDFLX_EFLUX)
+          do k = 1, nwisos
+            evapn(:,:,nld,k) = lnd_bndflx(:,:,lbnd_evap(k))
+          enddo
+
+        end subroutine land_bndflx_apply
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   wiso:0e:0001 record / replay of lnd_bndcon (see the module description for the file layout and kstep).
@@ -186,26 +245,61 @@
 
         end subroutine land_bndcon_write
 
-        subroutine land_bndcon_read(kstep, nstpyear, path, wiso)
+        subroutine land_bndflx_write(kstep, nstpyear)
+
+          use netcdf, only: nf90_put_var
+
+          integer(ip), intent(in) :: kstep      !< absolute atmospheric step in which the fluxes were computed
+          integer(ip), intent(in) :: nstpyear   !< atmospheric steps per year (360*iatm)
+
+          integer(ip) :: irec, f, g
+          real(dblp)  :: fld(nlon,nlat)
+
+          if (wr_ncid < 0 .or. lbnd_year(kstep, nstpyear) /= wr_year) then
+            write(*,*) "land_bndflx_write: no record file open for step ", kstep, " (land_bndcon_write first)"
+            stop 1
+          endif
+          irec = lbnd_rec(kstep, nstpyear)
+          do f = 1, N_LND_BNDFLX
+            g = N_LND_BNDCON + f
+            if (wr_varid(g) < 0) cycle
+            fld(:,:) = transpose(lnd_bndflx(:,:,f))
+            call lbnd_check(nf90_put_var(wr_ncid, wr_varid(g), fld, start=[1,1,irec], count=[nlon,nlat,1]),          &
+                            "put "//trim(lbnd_name(g)), wr_fname)
+          enddo
+
+        end subroutine land_bndflx_write
+
+        subroutine land_bndcon_read(kstep, nstpyear, path, wiso, fluxes)
 
           integer(ip),      intent(in) :: kstep      !< absolute atmospheric step of the land state
           integer(ip),      intent(in) :: nstpyear   !< atmospheric steps per year (360*iatm)
           character(len=*), intent(in) :: path       !< directory, with trailing "/"
-          logical,          intent(in) :: wiso       !< the isotope species are wanted
+          logical,          intent(in) :: wiso       !< the isotope species of the stores are wanted
+          logical, optional, intent(in) :: fluxes    !< also read the fluxes of the step into lnd_bndflx (0e:0002)
 
+          logical :: want_flux
+
+          want_flux = .false.
+          if (present(fluxes)) want_flux = fluxes
           call lbnd_read_record(lbnd_filename(path, lbnd_year(kstep, nstpyear)), lbnd_rec(kstep, nstpyear),           &
-                                nstpyear, .false., wiso)
+                                nstpyear, .false., wiso, want_flux)
 
         end subroutine land_bndcon_read
 
-        subroutine land_bndcon_read_clim(kstep, nstpyear, fname, wiso)
+        subroutine land_bndcon_read_clim(kstep, nstpyear, fname, wiso, fluxes)
 
           integer(ip),      intent(in) :: kstep      !< absolute atmospheric step; only its step of the year is used
           integer(ip),      intent(in) :: nstpyear   !< atmospheric steps per year (360*iatm)
           character(len=*), intent(in) :: fname      !< climatology file (nstpyear records)
-          logical,          intent(in) :: wiso       !< the isotope species are wanted
+          logical,          intent(in) :: wiso       !< the isotope species of the stores are wanted
+          logical, optional, intent(in) :: fluxes    !< also read the fluxes of the step into lnd_bndflx (0e:0002)
 
-          call lbnd_read_record(fname, lbnd_rec(kstep, nstpyear), nstpyear, .true., wiso)
+          logical :: want_flux
+
+          want_flux = .false.
+          if (present(fluxes)) want_flux = fluxes
+          call lbnd_read_record(fname, lbnd_rec(kstep, nstpyear), nstpyear, .true., wiso, want_flux)
 
         end subroutine land_bndcon_read_clim
 
@@ -296,8 +390,8 @@
           call lbnd_check(nf90_put_att(wr_ncid, wr_timeid, "axis", "T"), "time axis", fname)
 
           wr_varid(:) = -1
-          do f = 1, N_LND_BNDCON
-            if (.not. lbnd_active(f, lnd_bndcon_wiso)) cycle
+          do f = 1, N_LBND_VARS
+            if (.not. lbnd_active(f, lnd_bndcon_wiso, .true.)) cycle
             call lbnd_check(nf90_def_var(wr_ncid, trim(lbnd_name(f)), NF90_DOUBLE, [dimid_lon, dimid_lat, dimid_time],  &
                                          wr_varid(f)), "define "//trim(lbnd_name(f)), fname)
             call lbnd_check(nf90_put_att(wr_ncid, wr_varid(f), "long_name", trim(lbnd_lname(f))), "long_name", fname)
@@ -305,6 +399,10 @@
             if (len_trim(lbnd_stdname(f)) > 0)                                                                            &
               call lbnd_check(nf90_put_att(wr_ncid, wr_varid(f), "standard_name", trim(lbnd_stdname(f))),              &
                               "standard_name", fname)
+            if (f > N_LND_BNDCON) then
+              call lbnd_check(nf90_put_att(wr_ncid, wr_varid(f), "comment", "computed by ec_fluxes(nld) in the step "  &
+                                           //"of this record, used by the atmosphere in the next step"), "comment", fname)
+            endif
             call lbnd_check(nf90_put_att(wr_ncid, wr_varid(f), "cell_methods", "area: mean where land"),               &
                             "cell_methods", fname)
           enddo
@@ -316,7 +414,7 @@
 ! dmr&clo   Reading (netCDF calls; the file stays open while its records are read).
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-        subroutine lbnd_read_record(fname, irec, nstpyear, is_clim, wiso)
+        subroutine lbnd_read_record(fname, irec, nstpyear, is_clim, wiso, fluxes)
 
           use netcdf, only: nf90_open, nf90_get_var, nf90_inq_varid, nf90_inq_dimid, nf90_inquire_dimension,           &
                             NF90_NOWRITE, NF90_NOERR
@@ -325,12 +423,13 @@
           integer(ip),      intent(in) :: irec       !< record (step of the year)
           integer(ip),      intent(in) :: nstpyear   !< atmospheric steps per year
           logical,          intent(in) :: is_clim    !< .true.: the file must hold exactly nstpyear records
-          logical,          intent(in) :: wiso       !< the isotope species are wanted
+          logical,          intent(in) :: wiso       !< the isotope species of the stores are wanted
+          logical,          intent(in) :: fluxes     !< the fluxes are wanted too (lnd_bndflx)
 
           integer(ip) :: f, dimid, nlo, nla, status
           real(dblp)  :: fld(nlon,nlat)
 
-          if (fname /= rd_fname) then
+          if (fname /= rd_fname .or. (fluxes .and. .not. rd_fluxes)) then
             if (rd_ncid >= 0) call lbnd_close(rd_ncid, rd_fname)
             call lbnd_check(nf90_open(trim(fname), NF90_NOWRITE, rd_ncid), "open for reading", fname)
             rd_fname = fname
@@ -350,17 +449,23 @@
               stop 1
             endif
             rd_varid(:) = -1
-            do f = 1, N_LND_BNDCON
-              if (.not. lbnd_active(f, wiso)) cycle
+            do f = 1, N_LBND_VARS
+              if (.not. lbnd_active(f, wiso, fluxes)) cycle
               status = nf90_inq_varid(rd_ncid, trim(lbnd_name(f)), rd_varid(f))
               if (status /= NF90_NOERR) then
                 write(*,*) "land_bndcon_read: no variable ", trim(lbnd_name(f)), " in ", trim(fname)
-                if (f > LBNDCON_NFIX .and. wiso) then
+                if (f > N_LND_BNDCON) then
+                  write(*,*) "                  land_replay_fluxes needs a record made with wiso:0e:0002 or later"
+                  if (f > N_LND_BNDCON + LBNDFLX_NFIX + 1) then
+                    write(*,*) "                  and, with WISO = 1, a record run with WISO = 1"
+                  endif
+                else if (f > LBNDCON_NFIX .and. wiso) then
                   write(*,*) "                  land_iso_mode = 'bucket' needs a record run with WISO = 1 and 'bucket'"
                 endif
                 stop 1
               endif
             enddo
+            rd_fluxes = fluxes
           endif
 
           if (irec > rd_nrec) then
@@ -369,11 +474,16 @@
             stop 1
           endif
 
-          do f = 1, N_LND_BNDCON
+          do f = 1, N_LBND_VARS
             if (rd_varid(f) < 0) cycle
+            if (f > N_LND_BNDCON .and. .not. fluxes) cycle
             call lbnd_check(nf90_get_var(rd_ncid, rd_varid(f), fld, start=[1,1,irec], count=[nlon,nlat,1]),          &
                             "get "//trim(lbnd_name(f)), fname)
-            lnd_bndcon(:,:,f) = transpose(fld(:,:))
+            if (f <= N_LND_BNDCON) then
+              lnd_bndcon(:,:,f) = transpose(fld(:,:))
+            else
+              lnd_bndflx(:,:,f-N_LND_BNDCON) = transpose(fld(:,:))
+            endif
           enddo
 
         end subroutine lbnd_read_record
@@ -382,11 +492,16 @@
 ! dmr&clo   Helpers: fields in use, names and metadata, year / record of a step, file name of a year, error check.
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 
-        pure function lbnd_active(f, wiso) result(active)
-          integer(ip), intent(in) :: f       !< field index in lnd_bndcon
-          logical,     intent(in) :: wiso    !< the isotope species are in use
+        pure function lbnd_active(f, wiso, fluxes) result(active)
+          integer(ip), intent(in) :: f       !< variable index (state 1..N_LND_BNDCON, then fluxes)
+          logical,     intent(in) :: wiso    !< the isotope species of the stores are in use
+          logical,     intent(in) :: fluxes  !< the flux variables are in use (all their species: ec_fluxes has them)
           logical                 :: active
-          active = (f <= LBNDCON_NFIX) .or. (f == lbnd_bmoisg(1_ip)) .or. (f == lbnd_dsnow(1_ip)) .or. wiso
+          if (f > N_LND_BNDCON) then
+            active = fluxes
+          else
+            active = (f <= LBNDCON_NFIX) .or. (f == lbnd_bmoisg(1_ip)) .or. (f == lbnd_dsnow(1_ip)) .or. wiso
+          endif
         end function lbnd_active
 
         pure function lbnd_species(f) result(k)
@@ -398,6 +513,18 @@
         function lbnd_name(f) result(vname)
           integer(ip), intent(in) :: f
           character(len=16)       :: vname
+          if (f > N_LND_BNDCON) then
+            select case (f - N_LND_BNDCON)
+            case (LBNDFLX_HFLUX)
+              vname = "hfluxn"
+            case (LBNDFLX_EFLUX)
+              vname = "efluxn"
+            case default
+              vname = "evapn"
+              if (f - N_LND_BNDCON - LBNDFLX_NFIX > 1) vname = "evapn_"//LBNDCON_SNAME(f-N_LND_BNDCON-LBNDFLX_NFIX-1)
+            end select
+            return
+          endif
           select case (f)
           case (LBNDCON_TLAND)
             vname = "tland"
@@ -418,6 +545,19 @@
         function lbnd_lname(f) result(lname)
           integer(ip), intent(in) :: f
           character(len=80)       :: lname
+          if (f > N_LND_BNDCON) then
+            select case (f - N_LND_BNDCON)
+            case (LBNDFLX_HFLUX)
+              lname = "sensible heat flux from the land surface, upward"
+            case (LBNDFLX_EFLUX)
+              lname = "latent heat flux from the land surface, upward"
+            case default
+              lname = "evaporation from the land surface (water equivalent)"
+              if (f - N_LND_BNDCON - LBNDFLX_NFIX > 1) lname = trim(lname)//", species "                              &
+                                   //LBNDCON_SNAME(f-N_LND_BNDCON-LBNDFLX_NFIX-1)//" (ratio times water)"
+            end select
+            return
+          endif
           select case (f)
           case (LBNDCON_TLAND)
             lname = "land surface temperature"
@@ -439,6 +579,14 @@
         function lbnd_unit(f) result(unit)
           integer(ip), intent(in) :: f
           character(len=8)        :: unit
+          if (f > N_LND_BNDCON) then
+            if (f - N_LND_BNDCON <= LBNDFLX_NFIX) then
+              unit = "W m-2"
+            else
+              unit = "m s-1"
+            endif
+            return
+          endif
           select case (f)
           case (LBNDCON_TLAND)
             unit = "K"
@@ -456,6 +604,8 @@
           if (f == LBNDCON_TLAND)    stdname = "surface_temperature"
           if (f == LBNDCON_ALB)      stdname = "surface_albedo"
           if (f == lbnd_dsnow(1_ip)) stdname = "lwe_thickness_of_surface_snow_amount"
+          if (f == N_LND_BNDCON + LBNDFLX_HFLUX) stdname = "surface_upward_sensible_heat_flux"
+          if (f == N_LND_BNDCON + LBNDFLX_EFLUX) stdname = "surface_upward_latent_heat_flux"
         end function lbnd_stdname
 
         function lbnd_year(kstep, nstpyear) result(year)

@@ -40,6 +40,12 @@
 !!     climatology: no runoff or land heat reaches CLIO), ilan = 1 and the standard flag headers. Record needs ilan = 1
 !!     and the standard flag headers. With WISO = 1 and land_iso_mode = 'bucket', the isotope species of the stores
 !!     are recorded, and a replay needs them in the files.
+!!     Level L2 (wiso:0e:0002): a record also holds the land turbulent fluxes computed by ec_fluxes(nld) in each step
+!!     (hfluxn, efluxn, evapn of the tile nld, every water species); with land_replay_fluxes = .true. (replay or
+!!     climatology only) they overwrite the fluxes computed in the replay, right after ec_fluxes(nld), so that the
+!!     atmosphere receives the recorded sensible heat and evaporation from the land whatever its own state. Radiation
+!!     is never replayed (it sets the atmospheric heating). With WISO = 1 the isotope species of the evaporation are
+!!     replayed too (the record run must have WISO = 1).
 !!     Replay of a record run (same restarts, same executable, same ocean boundary conditions) gives a bit-identical
 !!     atmosphere; the land restarts and land outputs are not those of the record run (the land is not stepped).
 !!
@@ -47,6 +53,7 @@
 !!       land_coupling_read_nml(nml_unit) : read landctl from the open global namelist, check the configuration
 !!                                          (after ocean_coupling_read_nml).
 !!       land_bndcon_update(ist)          : set the land state for atmospheric step ist of the run (0 = initialisation).
+!!       land_fluxes_update(ist)          : after ec_fluxes(nld) in step ist >= 1: record or replay of the fluxes.
 !!       land_is_prescribed()             : .true. in replay and climatology (callers skip the land models and files).
 !!       land_coupling_end_of_day()       : flush the record file; land_coupling_finish(): close the files.
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
@@ -59,8 +66,8 @@
 
         private
 
-        public :: land_coupling_read_nml, land_bndcon_update, land_is_prescribed, land_coupling_end_of_day,            &
-                  land_coupling_finish
+        public :: land_coupling_read_nml, land_bndcon_update, land_fluxes_update, land_is_prescribed,                &
+                  land_coupling_end_of_day, land_coupling_finish
 
 ! dmr&clo   Values of land_mode.
         character(len=*), parameter :: LAND_MODE_COUPLED = "coupled"       ! land model stepped, nothing saved
@@ -72,13 +79,14 @@
         character(len=16)      :: land_mode        = LAND_MODE_COUPLED       ! coupled | record | replay | climatology
         character(len=str_len) :: land_bndcon_path = "outputdata/coupler/"   ! directory of the yearly land_bndcon files
         character(len=str_len) :: land_bndcon_file = ""                      ! climatology: the one-year file
+        logical                :: land_replay_fluxes = .false.               ! 0e:0002 replay the land turbulent fluxes too
         logical                :: is_record        = .false.
         logical                :: is_replay        = .false.
         logical                :: is_clim          = .false.
 
         real(dblp), dimension(:,:,:), allocatable :: lnd_bndcon_init   ! record mode: init gather, checked against step 1
 
-        namelist /landctl/ land_mode, land_bndcon_path, land_bndcon_file
+        namelist /landctl/ land_mode, land_bndcon_path, land_bndcon_file, land_replay_fluxes
 
       contains
 
@@ -142,6 +150,11 @@
             stop 1
           endif
 
+          if (land_replay_fluxes .and. .not. (is_replay .or. is_clim)) then
+            write(*,*) "land_coupling: land_replay_fluxes = .true. needs land_mode = replay or climatology"
+            stop 1
+          endif
+
           if (is_record) then
             call execute_command_line("mkdir -p "//trim(land_bndcon_path))
           endif
@@ -151,6 +164,7 @@
           else
             write(*,*) "land_coupling: land_mode = ", trim(land_mode), "   land_bndcon_path = ", trim(land_bndcon_path)
           endif
+          if (land_replay_fluxes) write(*,*) "land_coupling: land_replay_fluxes = T (land turbulent fluxes replayed)"
 
         end subroutine land_coupling_read_nml
 
@@ -182,10 +196,11 @@
 #if ( WISO == 1 )
             want_wiso = lbm_wiso
 #endif
+            ! the fluxes of the step are read with the state (same record); applied by land_fluxes_update
             if (is_replay) then
-              call land_bndcon_read(kstep, nstpyear, land_bndcon_path, want_wiso)
+              call land_bndcon_read(kstep, nstpyear, land_bndcon_path, want_wiso, land_replay_fluxes)
             else
-              call land_bndcon_read_clim(kstep, nstpyear, land_bndcon_file, want_wiso)
+              call land_bndcon_read_clim(kstep, nstpyear, land_bndcon_file, want_wiso, land_replay_fluxes)
             endif
             lnd_bndcon_wiso = want_wiso
             call land_bndcon_apply()
@@ -207,6 +222,27 @@
           endif
 
         end subroutine land_bndcon_update
+
+        subroutine land_fluxes_update(ist)
+
+          use comemic_mod,     only: irunlabel, iatm
+          use land_bndcon_mod, only: land_bndflx_gather, land_bndflx_write, land_bndflx_apply
+
+          integer(ip), intent(in) :: ist   !< atmospheric step of this run, (day-1)*iatm + step, >= 1
+
+          integer(ip) :: kstep, nstpyear
+
+          nstpyear = 360_ip*int(iatm,ip)
+          kstep = int(irunlabel,ip)*nstpyear + max(ist-1_ip, 0_ip)   ! same record as the state of the step
+
+          if (is_record) then
+            call land_bndflx_gather()
+            call land_bndflx_write(kstep, nstpyear)
+          else if (land_replay_fluxes) then
+            call land_bndflx_apply()           ! read with the state of this step in land_bndcon_update
+          endif
+
+        end subroutine land_fluxes_update
 
         function land_is_prescribed() result(prescribed)
           logical :: prescribed

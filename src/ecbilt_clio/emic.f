@@ -196,6 +196,7 @@
       use ocean_coupling_mod, only: ocean_bndcon_update, ocean_is_prescribed
 ! dmr&clo wiso:0e:0001 land surface state: coupled, record, replay or climatology
       use land_coupling_mod,  only: land_bndcon_update, land_is_prescribed,
+     &                              land_fluxes_update,
      &                              land_coupling_end_of_day, land_coupling_finish
 ! dmr&clo wiso:3b:0000 water inventory of the coupled system (diagnostics only)
       use cpl_wbudget_mod,    only: cpl_wb_start, cpl_wb_day
@@ -593,6 +594,9 @@ cnb try to call first to have the date t update bathy
 !         state is read and the land model is not stepped (ilan = 1)
                call land_bndcon_update((i-1)*iatm+j)
                call ec_fluxes(nld)
+! dmr&clo wiso:0e:0002 record, or replay (land_replay_fluxes), of the
+!         land turbulent fluxes of the step
+               call land_fluxes_update((i-1)*iatm+j)
                if (.not. land_is_prescribed()) then
                call ec_co2la
 
