@@ -117,6 +117,7 @@ nav:
   - Scientific documentation:
       - science/index.md
       - Atmosphere (ECBilt): science/atmosphere-ecbilt.md
+      - "ECBilt: longwave radiation inputs": science/ecbilt-longwave-radiation.md
       - Ocean & sea ice (CLIO): science/ocean-clio.md
       - Vegetation (VECODE): science/vegetation-vecode.md
       - Ice sheets (GRISLI): science/ice-sheets-grisli.md
