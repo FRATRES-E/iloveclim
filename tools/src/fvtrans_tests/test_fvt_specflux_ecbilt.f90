@@ -25,7 +25,7 @@
 !>     Usage: test_fvt_specflux_ecbilt <path to coef.dat>
 !!     Random spectral psi and chi with a red spectrum (fixed seed). Pass/fail check: the model winds u800, v800
 !!     (ec_geowin) and udivg, vdivg (ec_divwin), computed here exactly as in atmdyn_mod with coef.dat and the model's
-!!     FFT (NAG, nag.f), against the same winds synthesised with fvt_legendre_mod at the Gaussian points (T21).
+!!     FFT (FFTW3, ec_fourier_mod), against the same winds synthesised with fvt_legendre_mod at the Gaussian points (T21).
 !!     ECBilt-side test (split from test_fvt_specflux in wiso:1f:0002): it follows the model's transforms, so it
 !!     changes with them (e.g. when the NAG FFT is replaced). The face-flux checks are in test_fvt_specflux.
 !!     Stops with exit code 1 if the check fails.
@@ -35,6 +35,7 @@
 
         use global_constants_mod, only: ip, dblp=>dp, str_len
         use fvt_legendre_mod,     only: fvt_gauss_nodes, fvt_legendre_eval
+        use ec_fourier_mod,       only: ec_fourier_init, ec_fourier_spec2grid
 
         implicit none
 
@@ -126,12 +127,10 @@
           real(dblp)  :: dpsdl(NL, NLO), dpsdm(NL, NLO), dxdl(NL, NLO), dxdm(NL, NLO)
           real(dblp)  :: um(NL, NLO), vm(NL, NLO), ud(NL, NLO), vd(NL, NLO)
           real(dblp)  :: u2(NL, NLO), v2(NL, NLO), ud2(NL, NLO), vd2(NL, NLO)
-          real(dblp)  :: trigi(2*NLO), wgg(NL*NLO), dummy(NL, NLO)
           real(dblp)  :: p(NL, NS), dp(NL, NS), mu(NL), w(NL), cosfi(NL), lon, sq, fa, fb, fda, fdb, gl
-          integer     :: ifail
 
           write(*, '(a)') repeat('-', 100)
-          write(*, '(a)') '1. Spectral convention against ec_geowin / ec_divwin (T21, coef.dat, NAG FFT)'
+          write(*, '(a)') '1. Spectral convention against ec_geowin / ec_divwin (T21, coef.dat, FFTW)'
           open(newunit=u, file=path, form='unformatted', access='sequential', status='old', action='read', iostat=ios)
           if (ios /= 0) error stop 'test_fvt_specflux: cannot open coef.dat'
           read(u) nshm_f, ll_f
@@ -139,13 +138,11 @@
           read(u) pd
           read(u) pw
           close(u)
-          ! ECBilt's NAG normalisation (ec_initdyn)
+          ! ECBilt's Legendre normalisation (ec_initdyn), matched by the 1/sqrt(nlon) of ec_fourier_mod
           sq = sqrt(real(NLO, dblp))
           pp = pp*sq
           pd = pd*sq
-          dummy = 1.0_dblp
-          ifail = 0
-          call c06fqf(int(NL), int(NLO), dummy, 'i', trigi, wgg, ifail)
+          call ec_fourier_init(int(NL), int(NLO), 'fftw_wisdom')
 
           call random_coefficients(NT, 11_ip, psi)
           call random_coefficients(NT, 23_ip, chi)
@@ -230,7 +227,7 @@
 
         end subroutine model_ddl
 
-        ! ec_sptogg, verbatim algorithm (inverse Legendre transform, then NAG c06fqf)
+        ! ec_sptogg, verbatim algorithm (inverse Legendre transform, then ec_fourier_spec2grid)
         subroutine model_sptogg(as, agg, pploc)
 
           real(dblp), intent(in)  :: as(:,:)
@@ -238,12 +235,8 @@
           real(dblp), intent(in)  :: pploc(:,:)
 
           integer(ip), parameter :: NT = 21
-          integer(ip) :: nlat, nlon, k, k1, k2, m, mr, mi
-          real(dblp)  :: trigi(2*size(agg, 2)), wgg(size(agg))
-          real(dblp)  :: dummy(size(agg, 1), size(agg, 2))
-          integer     :: ifail
+          integer(ip) :: nlon, k, k1, k2, m, mr, mi
 
-          nlat = size(agg, 1)
           nlon = size(agg, 2)
           agg = 0.0_dblp
           k2 = NT + 1
@@ -260,10 +253,7 @@
               agg(:, mi) = agg(:, mi) - as(k, 2)*pploc(:, k)
             enddo
           enddo
-          dummy = 1.0_dblp
-          ifail = 0
-          call c06fqf(int(nlat), int(nlon), dummy, 'i', trigi, wgg, ifail)
-          call c06fqf(int(nlat), int(nlon), agg, 'r', trigi, wgg, ifail)
+          call ec_fourier_spec2grid(agg)
 
         end subroutine model_sptogg
 

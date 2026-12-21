@@ -44,7 +44,7 @@
 !!     Units: unit sphere, time in days; the winds u, v (rad/day) and the divergence (1/day) are point values at the
 !!     Gaussian grid points, as u800 + udivg, v800 + vdivg, divg in the model. The Legendre tables are the coef.dat
 !!     equivalent of fvt_legendre_tables (any truncation), scaled as in ec_initdyn; the FFT is ECBilt's NAG copy
-!!     (src/ecbilt/nag.f).
+!!     (ec_fourier_mod, FFTW3).
 !!
 !!     Contract (public entry points):
 !!       spr_init(sr,g)                     : tables for the grid g, truncation (nlon - 1)/3 (T21 on 64 longitudes).
@@ -58,12 +58,16 @@
         use global_constants_mod, only: ip, dblp=>dp
         use fvt_legendre_mod,     only: fvt_legendre_tables, fvt_spec_index, fvt_nsh
         use fvt_grid_mod,         only: fvt_grid_t
+        use ec_fourier_mod,       only: ec_fourier_init, ec_fourier_grid2spec, ec_fourier_spec2grid
 
         implicit none
 
         private
 
         public :: spr_t, spr_init, spr_step, spr_trafluxdiv, spr_hdiff, spr_rggtosp, spr_sptogg
+
+! dmr&clo   FFTW wisdom of the tests, kept apart from the model's run/inputdata/FFTW3
+        character(len=*), parameter :: SPR_WISDOM_DIR = 'fftw_wisdom'
 
 !-----|--1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3-|
 ! dmr&clo   Types
@@ -78,7 +82,6 @@
           real(dblp),  allocatable :: rm(:)         !< (nsh) zonal wavenumber m
           real(dblp),  allocatable :: lap(:)        !< (nsh) -n(n+1) (ec_lap, rinhel(:,0))
           real(dblp),  allocatable :: cosfi(:)      !< (nlat) cos(latitude) of the Gaussian points
-          real(dblp),  allocatable :: trigd(:), trigi(:)
         end type spr_t
 
       contains
@@ -95,8 +98,6 @@
           integer(ip), allocatable :: ll(:)
           integer(ip) :: k, m, n
           real(dblp)  :: sq
-          real(dblp), allocatable :: dummy(:,:), wgg(:)
-          integer     :: ifail
 
           sr%nlat = g%nlat
           sr%nlon = g%nlon
@@ -121,13 +122,8 @@
           allocate(sr%cosfi(sr%nlat))
           sr%cosfi = cos(g%lat)
 
-          allocate(sr%trigd(2*sr%nlon), sr%trigi(2*sr%nlon), dummy(sr%nlat, sr%nlon), wgg(sr%nlat*sr%nlon))
-          dummy = 1.0_dblp
-          ifail = 0
-          call c06fpf(int(sr%nlat), int(sr%nlon), dummy, 'i', sr%trigd, wgg, ifail)
-          dummy = 1.0_dblp
-          ifail = 0
-          call c06fqf(int(sr%nlat), int(sr%nlon), dummy, 'i', sr%trigi, wgg, ifail)
+          ! FFTW plans for this grid; module state of ec_fourier_mod, so one resolution at a time
+          call ec_fourier_init(int(sr%nlat), int(sr%nlon), SPR_WISDOM_DIR)
 
         end subroutine spr_init
 
@@ -314,9 +310,7 @@
           real(dblp),  intent(out) :: agg(:,:)
           real(dblp),  intent(in)  :: pploc(:,:)
 
-          real(dblp)  :: trig(2*sr%nlon), wgg(sr%nlat*sr%nlon)
           integer(ip) :: k, k1, k2, m, mr, mi
-          integer     :: ifail
 
           agg = 0.0_dblp
           k2 = sr%nshm(0)
@@ -333,9 +327,7 @@
               agg(:, mi) = agg(:, mi) - as(k, 2)*pploc(:, k)
             enddo
           enddo
-          trig = sr%trigi
-          ifail = 0
-          call c06fqf(int(sr%nlat), int(sr%nlon), agg, 'r', trig, wgg, ifail)
+          call ec_fourier_spec2grid(agg)
 
         end subroutine spr_sptogg
 
@@ -345,14 +337,11 @@
           real(dblp),  intent(in)  :: agg(:,:)
           real(dblp),  intent(out) :: as(:,:)
 
-          real(dblp)  :: store(sr%nlat, sr%nlon), trig(2*sr%nlon), wgg(sr%nlat*sr%nlon)
+          real(dblp)  :: store(sr%nlat, sr%nlon)
           integer(ip) :: i, k, k1, k2, m, mr, mi
-          integer     :: ifail
 
           store = agg
-          trig  = sr%trigd
-          ifail = 0
-          call c06fpf(int(sr%nlat), int(sr%nlon), store, 'r', trig, wgg, ifail)
+          call ec_fourier_grid2spec(store)
           as = 0.0_dblp
           k2 = sr%nshm(0)
           do k = 1, k2

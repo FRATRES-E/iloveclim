@@ -165,6 +165,7 @@
 
 #if ( COMATM == 1 )
       use atmdyn_mod, only: ec_ddl, ec_ggtosp, ec_sptogg
+      use ec_fourier_mod, only: ec_fourier_init
       use comatm,         only: nlat, nlon, nsh2, nvl, nsh, nm, ntl, pi
       use comdyn
       use comphys
@@ -222,14 +223,14 @@
 !-----|--1--------2---------3---------4---------5---------6---------7-|
 
 
-       integer :: i,j,i1,j1,ii,jj,k1,k2,k,l,m,n,ifail,nn
+       integer :: i,j,i1,j1,ii,jj,k1,k2,k,l,m,n,nn
 
        double precision ::   pigr4,dis,dif,rll
        double precision ::   r1,a,b,c,d,e,sqn,rsqn
        double precision ::   rnorm,rh0,dd
        double precision ::  asum,spv,areafac
 
-       double precision, dimension(nlat,nlon) :: ininag,agg, agg1, agg2
+       double precision, dimension(nlat,nlon) :: agg, agg1, agg2
        double precision, dimension(nsh2) :: fw,fs,wsx
        double precision, dimension(nsh2,nvl) :: fors,forw
        double precision, dimension(nlat,2) :: fmu
@@ -384,20 +385,10 @@
         enddo
       enddo
 
-! *** initialization of coefficients for fft
+! *** initialization of the FFTW plans used by ec_ggtosp / ec_sptogg
+! dmr&clo   NAG c06fpf/c06fqf (nag.f) replaced by FFTW3, as in atmdyn_mod
 
-
-      do j=1,nlon
-        do i=1,nlat
-          ininag(i,j)=1.0d0
-        enddo
-      enddo
-
-      ifail=0
-      call c06fpf (nlat,nlon,ininag,'i',trigd,wgg,ifail)
-
-      ifail=0
-      call c06fqf (nlat,nlon,ininag,'i',trigi,wgg,ifail)
+      call ec_fourier_init(nlat, nlon)
 
 ! *** orography and dissipation terms
 
