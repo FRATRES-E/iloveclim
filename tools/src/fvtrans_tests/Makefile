@@ -1,5 +1,5 @@
 # ECBilt-side tests of the FV transport library (src/fvtrans), ROADMAP steps 1.1-1.3: everything that needs the
-# model's code or data (coef.dat, the NAG FFT of nag.f, the spectral moisture chain, the wind dump). The library's
+# model's code or data (coef.dat, the FFTW3 FFT of ec_fourier_mod, the spectral moisture chain, the wind dump). The library's
 # own tests are in src/fvtrans/tests (wiso:1f:0003) and are run from here too.
 #
 #   make                       build the ECBilt-side test programs
@@ -24,6 +24,11 @@ FFLAGS  ?= -O2 -g -cpp -std=f2008 -Wall -Wextra -ffree-line-length-132 -fimplici
            -fconvert=big-endian -frecord-marker=4 -fcheck=all -ffpe-trap=invalid,zero,overflow
 COEF    ?= $(TOP)/inputs/ecbilt/coef.dat
 
+# FFTW3, as linked in the model (ec_fourier_mod): include path of fftw3.f03 and library
+FFTW_INC ?= -I/usr/include
+FFTW_LIB ?= -lfftw3
+SRC_FFT  := $(TOP)/src/ecbilt/ec_fourier_mod.f90
+
 LOBJS   := fvt_kinds_mod.o fvt_legendre_mod.o fvt_grid_mod.o fvt_ffsl_mod.o fvt_specflux_mod.o
 OBJS    := global_constants_mod.o $(LOBJS)
 PROGS   := test_fvt_specflux_ecbilt test_fvt_specref
@@ -34,7 +39,7 @@ NCLIBS   := $(shell nf-config --flibs 2>/dev/null)
 SFLAGS   ?= -O3 -cpp -std=f2008 -Wall -Wextra -ffree-line-length-132 -fimplicit-none
 SDIR     := suite_build
 SSRC     := $(SRC_GC) $(SRC_FVT)/fvt_kinds_mod.f90 $(SRC_FVT)/fvt_legendre_mod.f90 $(SRC_FVT)/fvt_grid_mod.f90 $(SRC_FVT)/fvt_ffsl_mod.f90 \
-            $(LIBT)/fvt_testcases_mod.f90 $(LIBT)/fvt_ncout_mod.f90 $(LIBT)/fvt_suite_mod.f90 fvt_specref_mod.f90
+            $(LIBT)/fvt_testcases_mod.f90 $(LIBT)/fvt_ncout_mod.f90 $(LIBT)/fvt_suite_mod.f90 $(SRC_FFT) fvt_specref_mod.f90
 
 .PHONY: all check suite realwinds ratiocheck clean
 
@@ -51,20 +56,20 @@ fvt_grid_mod.o:     fvt_legendre_mod.o
 fvt_ffsl_mod.o:     fvt_grid_mod.o
 fvt_specflux_mod.o: fvt_grid_mod.o
 
-# ECBilt's NAG FFT (legacy fixed form), needed to reproduce the model transforms
-nag.o: $(TOP)/src/ecbilt/nag.f
-	$(FC) -O2 -cpp -std=legacy -w $(INC) -c $< -o $@
+# ECBilt's FFT (FFTW3 wrapper of the model), needed to reproduce the model transforms
+ec_fourier_mod.o: $(SRC_FFT)
+	$(FC) $(FFLAGS) $(FFTW_INC) -c $< -o $@
 
-# the spectral convention against the model's transforms (coef.dat, NAG FFT)
-test_fvt_specflux_ecbilt: test_fvt_specflux_ecbilt.f90 $(OBJS) nag.o
-	$(FC) $(FFLAGS) $(INC) $< $(OBJS) nag.o -o $@
+# the spectral convention against the model's transforms (coef.dat, FFTW)
+test_fvt_specflux_ecbilt: test_fvt_specflux_ecbilt.f90 $(OBJS) ec_fourier_mod.o
+	$(FC) $(FFLAGS) $(INC) $< $(OBJS) ec_fourier_mod.o $(FFTW_LIB) -o $@
 
 # spectral baseline (current ECBilt chain), a test-side module
-fvt_specref_mod.o: fvt_specref_mod.f90 fvt_grid_mod.o
+fvt_specref_mod.o: fvt_specref_mod.f90 fvt_grid_mod.o ec_fourier_mod.o
 	$(FC) $(FFLAGS) $(INC) -c $< -o $@
 
-test_fvt_specref: test_fvt_specref.f90 $(OBJS) fvt_specref_mod.o nag.o
-	$(FC) $(FFLAGS) $(INC) $< $(OBJS) fvt_specref_mod.o nag.o -o $@
+test_fvt_specref: test_fvt_specref.f90 $(OBJS) fvt_specref_mod.o ec_fourier_mod.o
+	$(FC) $(FFLAGS) $(INC) $< $(OBJS) fvt_specref_mod.o ec_fourier_mod.o $(FFTW_LIB) -o $@
 
 check: all
 	$(MAKE) -C $(LIBT) check COEF=$(abspath $(COEF))
@@ -75,29 +80,25 @@ suite: fvt_suite_ecbilt
 
 fvt_suite_ecbilt: fvt_suite_ecbilt.f90 $(SSRC)
 	mkdir -p $(SDIR)
-	cd $(SDIR) && for f in $(SSRC); do $(FC) $(SFLAGS) $(NCFFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags \
+	cd $(SDIR) && for f in $(SSRC); do $(FC) $(SFLAGS) $(NCFFLAGS) $(FFTW_INC) -I../$(TOP)/defs/ecbilt_clio/global_flags \
 	  -I../$(TOP)/src/clio -c ../$$f || exit 1; done
-	cd $(SDIR) && $(FC) -O2 -cpp -std=legacy -w -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio \
-	  -c ../$(TOP)/src/ecbilt/nag.f
 	# compiled inside $(SDIR) so that only its modules are visible (not stale ones from the test build here)
 	cd $(SDIR) && $(FC) $(SFLAGS) $(NCFFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio \
-	  ../$< *.o $(NCLIBS) -o ../$@
+	  ../$< *.o $(NCLIBS) $(FFTW_LIB) -o ../$@
 
 # FV transport with real ECBilt winds (reads the big-endian dump of the temporary model diagnostic)
 RDIR := realwinds_build
 RSRC := $(SRC_GC) $(SRC_FVT)/fvt_kinds_mod.f90 $(SRC_FVT)/fvt_legendre_mod.f90 $(SRC_FVT)/fvt_grid_mod.f90 $(SRC_FVT)/fvt_ffsl_mod.f90 \
-        $(SRC_FVT)/fvt_specflux_mod.f90 fvt_specref_mod.f90
+        $(SRC_FVT)/fvt_specflux_mod.f90 $(SRC_FFT) fvt_specref_mod.f90
 
 realwinds: fvt_realwinds
 
 fvt_realwinds: fvt_realwinds.f90 $(RSRC)
 	mkdir -p $(RDIR)
-	cd $(RDIR) && for f in $(RSRC); do $(FC) $(SFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags \
+	cd $(RDIR) && for f in $(RSRC); do $(FC) $(SFLAGS) $(FFTW_INC) -I../$(TOP)/defs/ecbilt_clio/global_flags \
 	  -I../$(TOP)/src/clio -c ../$$f || exit 1; done
-	cd $(RDIR) && $(FC) -O2 -cpp -std=legacy -w -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio \
-	  -c ../$(TOP)/src/ecbilt/nag.f
 	cd $(RDIR) && $(FC) $(SFLAGS) -fconvert=big-endian -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio \
-	  ../$< *.o -o ../$@
+	  ../$< *.o $(FFTW_LIB) -o ../$@
 
 # Isotope transport checks on the wind dump (ROADMAP 2c:0001): built with the model's gfortran.options, because the
 # bit-identity of the water between density and ratio mode is a property of the compiled code
@@ -116,4 +117,4 @@ fvt_ratiocheck: fvt_ratiocheck.f90 $(QSRC)
 	cd $(QDIR) && $(FC) $(MFLAGS) -I../$(TOP)/defs/ecbilt_clio/global_flags -I../$(TOP)/src/clio ../$< *.o -o ../$@
 
 clean:
-	rm -rf *.o *.mod $(PROGS) fvt_suite_ecbilt $(SDIR) fvt_realwinds $(RDIR) fvt_ratiocheck $(QDIR)
+	rm -rf *.o *.mod $(PROGS) fvt_suite_ecbilt $(SDIR) fvt_realwinds $(RDIR) fvt_ratiocheck $(QDIR) fftw_wisdom
